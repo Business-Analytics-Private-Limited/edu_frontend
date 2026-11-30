@@ -57,10 +57,11 @@ export async function deleteExamType(id: string): Promise<FormState> {
 // --- Exams ---------------------------------------------------------------------------------------
 
 /**
- * The New exam form. Subjects come as one row per subject: subject (ticked), max_<id>,
- * pass_<id>, date_<id>, portion_<id>.
+ * The subject rows of the New exam and Edit exam forms (subject-table.tsx): subject (ticked),
+ * max_<id>, pass_<id>, date_<id>, portion_<id>, chapter_<id>. Returns an error message when the
+ * rows can't be sent.
  */
-export async function createExam(_previous: FormState, form: FormData): Promise<FormState> {
+function readSubjects(form: FormData) {
   const subjects = form
     .getAll('subject')
     .map(String)
@@ -76,6 +77,13 @@ export async function createExam(_previous: FormState, form: FormData): Promise<
   if (subjects.length === 0) return { error: 'Tick at least one subject' };
   const bad = subjects.find((s) => !Number.isFinite(s.maxMarks) || !Number.isFinite(s.passMarks));
   if (bad) return { error: 'Give maximum and pass marks for every ticked subject' };
+  return { subjects };
+}
+
+/** The New exam form. */
+export async function createExam(_previous: FormState, form: FormData): Promise<FormState> {
+  const { subjects, error } = readSubjects(form);
+  if (error) return { error };
 
   let created: { id: string; name: string; sections: number };
   try {
@@ -99,6 +107,38 @@ export async function createExam(_previous: FormState, form: FormData): Promise<
   revalidatePath('/evaluation');
   await flash(`Exam created for ${created.sections} section(s)`);
   redirect(`/evaluation/exams/${created.id}`);
+}
+
+/**
+ * The Edit exam form: type, name, dates and the subjects (the API replaces the list; a subject
+ * with marks can't be removed and its maximum can't go below a mark entered). The grades are
+ * changed on the exam's page.
+ */
+export async function updateExam(
+  id: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const { subjects, error } = readSubjects(form);
+  if (error) return { error };
+  try {
+    await api(`/exams/${id}`, {
+      method: 'PATCH',
+      body: {
+        examTypeId: text(form, 'examTypeId'),
+        name: text(form, 'name'),
+        startsOn: text(form, 'startsOn'),
+        endsOn: text(form, 'endsOn'),
+        subjects,
+      },
+    });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath('/evaluation');
+  revalidatePath(`/evaluation/exams/${id}`);
+  await flash('Exam saved');
+  redirect(`/evaluation/exams/${id}`);
 }
 
 export async function setExamLocked(id: string, locked: boolean): Promise<FormState> {

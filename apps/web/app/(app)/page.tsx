@@ -28,6 +28,7 @@ const MODULES: Record<string, { name: string; live: boolean }> = {
   students: { name: 'Students', live: true },
   attendance: { name: 'Attendance', live: true },
   portal: { name: 'Parent and student portal', live: true },
+  evaluation: { name: 'Evaluation', live: true },
   imports: { name: 'Data import', live: false },
 };
 

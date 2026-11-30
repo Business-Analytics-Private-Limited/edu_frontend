@@ -11,20 +11,7 @@
  * Every active section under the chosen part takes part, and each section is expected to have
  * marks only in its own subjects.
  */
-import {
-  ActionForm,
-  Button,
-  Checkbox,
-  EmptyState,
-  Field,
-  Input,
-  PageHeader,
-  Select,
-  Table,
-  TableHead,
-  Td,
-  Th,
-} from '@eduplatform/ui';
+import { ActionForm, Button, EmptyState, Field, Input, PageHeader, Select } from '@eduplatform/ui';
 import { FileSpreadsheet } from 'lucide-react';
 import { AutoSubmitForm } from '../../../../components/auto-submit-form';
 import { api } from '../../../../lib/api';
@@ -43,6 +30,7 @@ import type {
 } from '../../../../lib/types';
 import { startingYearId } from '../../../../lib/years';
 import { createExam } from '../actions';
+import { SubjectTable } from '../subject-table';
 
 export default async function NewExamPage({
   searchParams,
@@ -296,106 +284,5 @@ export default async function NewExamPage({
         </ActionForm>
       )}
     </>
-  );
-}
-
-/** The subject rows of the form: tick box, maximum, pass marks, date, portion and chapters. */
-function SubjectTable({
-  rows,
-}: {
-  rows: {
-    id: string;
-    code: string;
-    name: string;
-    ticked: boolean;
-    where?: string;
-    chapters: { id: string; name: string }[];
-  }[];
-}) {
-  return (
-    <Table>
-      <TableHead>
-        <tr>
-          <Th>Subject</Th>
-          <Th>Maximum</Th>
-          <Th>Pass</Th>
-          <Th>Date (optional)</Th>
-          <Th>Portion (optional)</Th>
-          <Th>Chapters (optional)</Th>
-        </tr>
-      </TableHead>
-      <tbody>
-        {rows.map((s) => (
-          <tr key={s.id}>
-            <Td>
-              <Checkbox
-                name="subject"
-                value={s.id}
-                defaultChecked={s.ticked}
-                label={`${s.name} (${s.code})`}
-                description={s.where}
-              />
-            </Td>
-            <Td>
-              <Input
-                name={`max_${s.id}`}
-                type="number"
-                min={1}
-                max={1000}
-                step="0.01"
-                defaultValue={100}
-                aria-label={`${s.name}: maximum marks`}
-                className="w-24"
-              />
-            </Td>
-            <Td>
-              <Input
-                name={`pass_${s.id}`}
-                type="number"
-                min={0}
-                max={1000}
-                step="0.01"
-                defaultValue={35}
-                aria-label={`${s.name}: pass marks`}
-                className="w-24"
-              />
-            </Td>
-            <Td>
-              <Input
-                name={`date_${s.id}`}
-                type="date"
-                aria-label={`${s.name}: date`}
-                className="w-40"
-              />
-            </Td>
-            <Td>
-              <Input
-                name={`portion_${s.id}`}
-                maxLength={300}
-                placeholder="Ch 1-4"
-                aria-label={`${s.name}: portion`}
-                className="w-48"
-              />
-            </Td>
-            <Td>
-              {s.chapters.length === 0 ? (
-                <span className="text-xs text-muted-foreground">No syllabus yet</span>
-              ) : (
-                <details>
-                  <summary className="cursor-pointer text-sm">
-                    {s.chapters.length} chapter(s)
-                  </summary>
-                  <div className="mt-2 grid gap-1">
-                    {s.chapters.map((c) => (
-                      <Checkbox key={c.id} name={`chapter_${s.id}`} value={c.id} label={c.name} />
-                    ))}
-                  </div>
-                </details>
-              )}
-            </Td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
   );
 }
