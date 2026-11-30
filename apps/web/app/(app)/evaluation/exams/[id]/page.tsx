@@ -4,7 +4,7 @@
  * in. From here: enter a section's marks, upload a CSV of marks, see results, lock / unlock.
  * Upload records of this exam are listed at the bottom. Part 2 (ADR-0037): the chapters each
  * subject covers, the grades used (changeable), the overview and the report cards (one PDF for the
- * exam or per section).
+ * exam or per section). Edit (while open) changes the type, name, dates and subjects.
  */
 import {
   ActionForm,
@@ -22,7 +22,7 @@ import {
   Td,
   Th,
 } from '@eduplatform/ui';
-import { BarChart3, FileText, PieChart, Upload } from 'lucide-react';
+import { BarChart3, FileText, Pencil, PieChart, Upload } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../../lib/api';
 import { can, canAt, getMe } from '../../../../../lib/me';
@@ -82,6 +82,13 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
                 <a href={`/evaluation/exams/${id}/report-cards`}>
                   <FileText /> Report cards
                 </a>
+              </Button>
+            )}
+            {open && canUpdate && (
+              <Button asChild variant="outline">
+                <Link href={`/evaluation/exams/${id}/edit`}>
+                  <Pencil /> Edit
+                </Link>
               </Button>
             )}
             {canUpdate && (
