@@ -72,7 +72,6 @@ export interface OwnOrganization {
   yearLevel: number;
   weeklyOffDays: number[];
   timeZone: string;
-  attendanceCorrectionDays: number;
   admissionNumbering: AdmissionNumbering;
   admissionNoPattern: string | null;
   modules: { key: string; name: string }[];
@@ -92,7 +91,6 @@ export type OrganizationSettings = Pick<
   | 'yearLevel'
   | 'weeklyOffDays'
   | 'timeZone'
-  | 'attendanceCorrectionDays'
   | 'admissionNumbering'
   | 'admissionNoPattern'
 >;
@@ -471,15 +469,39 @@ export interface PromotionRun {
   undoneAt: string | null;
 }
 
-// --- Attendance module ---------------------------------------------------------------------------
+// --- Attendance module (backend ADR-0021, ADR-0039) ---------------------------------------------
 
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'ON_LEAVE';
 export type AttendanceCounts = Record<AttendanceStatus, number>;
+/** Where a mark came from: a person, a file, a device, approved leave. */
+export type AttendanceSource = 'MANUAL' | 'IMPORT' | 'BIOMETRIC' | 'LEAVE';
+export type MarkingMode = 'DAILY' | 'PERIOD';
+export type MergeRule = 'MANUAL_WINS' | 'BIOMETRIC_WINS';
+export type AlertChannel = 'APP' | 'SMS' | 'EMAIL';
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type AttendancePerson = 'STUDENT' | 'STAFF';
+export type PunchState = 'PROCESSED' | 'UNMAPPED' | 'IGNORED';
+
+/** A period of the day at a branch that marks per period. */
+export interface AttendancePeriod {
+  id: string;
+  number: number;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+}
 
 /** GET /attendance/roster */
 export interface Roster {
   date: string;
   today: string;
+  /** 0 = the whole day. */
+  period: number;
+  markingMode: MarkingMode;
+  periods: AttendancePeriod[];
+  lockDays: number;
+  /** Older than the lock period: only someone who may unlock can change it (with a reason). */
+  locked: boolean;
   section: { id: string; name: string; label: string; branchId: string };
   academicYear: { id: string; name: string } | null;
   workingDay: boolean;
@@ -495,9 +517,32 @@ export interface Roster {
     rollNo: string | null;
     status: AttendanceStatus | null;
     remark: string | null;
+    source: AttendanceSource | null;
+    inTime: string | null;
     corrected: boolean;
+    onLeave: boolean;
     /** Already marked that day in the section they moved from (saving moves it here). */
     markedIn: string | null;
+  }[];
+}
+
+/** GET /attendance/history: every version of one student's mark on one day. */
+export interface AttendanceHistory {
+  student: { id: string; fullName: string; admissionNo: string };
+  date: string;
+  period: number;
+  versions: {
+    id: string;
+    status: AttendanceStatus;
+    remark: string | null;
+    source: AttendanceSource;
+    section: string;
+    current: boolean;
+    reason: string | null;
+    inTime: string | null;
+    outTime: string | null;
+    by: string;
+    at: string;
   }[];
 }
 
@@ -506,6 +551,9 @@ export interface DailySummary {
   date: string;
   today: string;
   branch: { id: string; name: string };
+  markingMode: MarkingMode;
+  /** How many periods the branch has (period mode). */
+  periods: number;
   academicYear: { id: string; name: string } | null;
   workingDay: boolean;
   reason: string | null;
@@ -513,6 +561,7 @@ export interface DailySummary {
     section: { id: string; name: string };
     students: number;
     marked: boolean;
+    periodsMarked?: number;
     counts: AttendanceCounts;
   }[];
 }
@@ -535,6 +584,14 @@ export interface SectionReport {
   }[];
 }
 
+/** GET /attendance/reports/:kind (format json): one table, also downloadable. */
+export interface ReportTable {
+  title: string;
+  subtitle: string;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string | number | null>[];
+}
+
 /** GET /students/:id/attendance */
 export interface StudentAttendance {
   from: string;
@@ -545,10 +602,264 @@ export interface StudentAttendance {
     date: string;
     status: AttendanceStatus;
     remark: string | null;
+    source: AttendanceSource;
     corrected: boolean;
     correctionReason: string | null;
   }[];
 }
+
+/** The rules of attendance. In `own`, null = "use the organization's value" (for a branch). */
+export interface AttendanceRules {
+  markingMode: MarkingMode | null;
+  weeklyOffDays: number[] | null;
+  lockDays: number | null;
+  threshold: number | null;
+  alertChannels: AlertChannel[] | null;
+  mergeRule: MergeRule | null;
+}
+
+/** GET /attendance/settings?branchId= */
+export interface AttendanceSettings {
+  branchId: string | null;
+  today: string;
+  own: AttendanceRules;
+  effective: {
+    markingMode: MarkingMode;
+    weeklyOffDays: number[];
+    lockDays: number;
+    threshold: number;
+    alertChannels: AlertChannel[];
+    mergeRule: MergeRule;
+    timeZone: string;
+  };
+}
+
+/** GET /attendance/calendar */
+export interface AttendanceCalendar {
+  days: { date: string; working: boolean; reason: string | null }[];
+  exceptions: { id: string; date: string; working: boolean; note: string }[];
+}
+
+/** GET /attendance/shifts */
+export interface AttendanceShift {
+  id: string;
+  branchId: string;
+  name: string;
+  appliesTo: AttendancePerson;
+  startsAt: string;
+  endsAt: string;
+  graceMinutes: number;
+  halfDayAfterMinutes: number;
+  earlyLeaveMinutes: number;
+  minFullDayMinutes: number;
+  isDefault: boolean;
+  classIds: string[];
+  userIds: string[];
+}
+
+/** GET /attendance/staff/me */
+export interface MyStaffAttendance {
+  today: string;
+  branches: { id: string; name: string }[];
+  record: {
+    branchId: string;
+    status: AttendanceStatus;
+    checkIn: string | null;
+    checkOut: string | null;
+    remark: string | null;
+    source: AttendanceSource;
+  } | null;
+}
+
+/** GET /attendance/staff?branchId=&date= */
+export interface StaffDay {
+  date: string;
+  today: string;
+  branch: { id: string; name: string };
+  workingDay: boolean;
+  reason: string | null;
+  locked: boolean;
+  staff: {
+    userId: string;
+    name: string;
+    roles: string[];
+    status: AttendanceStatus | null;
+    /** "09:05", in the organization's time zone. */
+    checkIn: string | null;
+    checkOut: string | null;
+    remark: string | null;
+    source: AttendanceSource | null;
+    corrected: boolean;
+  }[];
+}
+
+/** GET /attendance/leave-requests */
+export interface LeaveRequest {
+  id: string;
+  branchId: string;
+  person: AttendancePerson;
+  studentId: string | null;
+  userId: string | null;
+  personName: string;
+  fromDate: string;
+  toDate: string;
+  halfDay: boolean;
+  reason: string;
+  status: LeaveStatus;
+  requestedByName: string;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  canDecide?: boolean;
+  canCancel?: boolean;
+}
+
+/** POST /attendance/imports: with dryRun, a check (nothing saved); without, the saved run. */
+export type AttendanceImportResult =
+  | {
+      dryRun: true;
+      total: number;
+      valid: number;
+      excluded: AttendanceImportProblem[];
+      preview: {
+        row: number;
+        student: string;
+        date: string;
+        period: number;
+        status: AttendanceStatus;
+      }[];
+    }
+  | {
+      dryRun: false;
+      id: string;
+      code: string;
+      total: number;
+      saved: number;
+      excluded: AttendanceImportProblem[];
+    };
+
+export interface AttendanceImportProblem {
+  row: number;
+  admissionNo: string;
+  date: string;
+  problem: string;
+}
+
+/** GET /attendance/imports */
+export interface AttendanceImportRun {
+  id: string;
+  code: string;
+  branchId: string;
+  fileName: string;
+  rowsTotal: number;
+  rowsSaved: number;
+  excludedCount: number;
+  createdByName: string;
+  createdAt: string;
+}
+
+/** GET /attendance/imports/:id */
+export interface AttendanceImportDetail extends Omit<AttendanceImportRun, 'excludedCount'> {
+  excluded: AttendanceImportProblem[];
+}
+
+/** GET /attendance/devices */
+export interface AttendanceDevice {
+  id: string;
+  branchId: string;
+  name: string;
+  serialNo: string;
+  kind: 'FINGERPRINT' | 'FACE';
+  protocol: 'JSON' | 'ICLOCK';
+  isActive: boolean;
+  lastSeenAt: string | null;
+  online: boolean;
+}
+
+/** GET /attendance/device-users */
+export interface DeviceUser {
+  id: string;
+  branchId: string;
+  deviceUserId: string;
+  person: AttendancePerson;
+  studentId: string | null;
+  userId: string | null;
+  personName: string;
+}
+
+/** GET /attendance/punches */
+export interface Punch {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  deviceUserId: string;
+  punchedAt: string;
+  receivedAt: string;
+  state: PunchState;
+  note: string | null;
+}
+
+/** GET /attendance/alerts */
+export interface AttendanceAlert {
+  id: string;
+  branchId: string;
+  studentId: string;
+  studentName: string;
+  month: string;
+  percentage: number;
+  threshold: number;
+  channel: AlertChannel;
+  /** Masked, e.g. 98******10. */
+  recipient: string | null;
+  message: string;
+  status: 'SENT' | 'LOGGED' | 'FAILED';
+  createdAt: string;
+}
+
+/** One branch's students today (dashboard). */
+export interface BranchToday {
+  branchId: string;
+  name: string;
+  workingDay: boolean;
+  reason: string | null;
+  students: number;
+  sections: number;
+  sectionsMarked: number;
+  counts: AttendanceCounts;
+  percentage: number | null;
+}
+
+/** GET /attendance/dashboard: each widget is null when the user may not see it. */
+export type AttendanceDashboard =
+  | { enabled: false }
+  | {
+      enabled: true;
+      today: string;
+      threshold: number;
+      students: {
+        branches: BranchToday[];
+        total: Omit<BranchToday, 'branchId' | 'name' | 'workingDay' | 'reason'>;
+      } | null;
+      trend: { date: string; percentage: number | null }[] | null;
+      staff:
+        | {
+            branchId: string;
+            name: string;
+            staff: number;
+            counts: AttendanceCounts;
+            notMarked: number;
+          }[]
+        | null;
+      me: {
+        status: AttendanceStatus | null;
+        checkIn: string | null;
+        checkOut: string | null;
+      } | null;
+      pendingLeave: number | null;
+      defaulters: number | null;
+      devices: { total: number; online: number; unmappedPunches: number } | null;
+    };
 
 // --- Parent and student portal -------------------------------------------------------------------
 
@@ -592,7 +903,23 @@ export interface PortalAttendance {
   to: string;
   counts: AttendanceCounts;
   percentage: number | null;
-  days: { date: string; status: AttendanceStatus; remark: string | null }[];
+  days: {
+    date: string;
+    status: AttendanceStatus;
+    remark: string | null;
+    inTime?: string | null;
+    source?: AttendanceSource;
+  }[];
+  /** The student's leave requests (ADR-0039). */
+  leave?: LeaveRequest[];
+  /** Low-attendance alerts shown in the app. */
+  alerts?: {
+    month: string;
+    percentage: number;
+    threshold: number;
+    message: string;
+    createdAt: string;
+  }[];
 }
 
 // --- Student documents ---------------------------------------------------------------------------
