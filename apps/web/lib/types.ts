@@ -78,6 +78,25 @@ export interface OwnOrganization {
   modules: { key: string; name: string }[];
 }
 
+/**
+ * GET /organization/settings: what screens need to work, for every staff user (no contact
+ * details, no modules). Use it instead of /organization outside the Organization page.
+ */
+export type OrganizationSettings = Pick<
+  OwnOrganization,
+  | 'id'
+  | 'name'
+  | 'code'
+  | 'type'
+  | 'levelNames'
+  | 'yearLevel'
+  | 'weeklyOffDays'
+  | 'timeZone'
+  | 'attendanceCorrectionDays'
+  | 'admissionNumbering'
+  | 'admissionNoPattern'
+>;
+
 /** INACTIVE = closed: records stay readable, nothing new happens there (ADR-0026). */
 export type PlaceStatus = 'ACTIVE' | 'INACTIVE';
 
