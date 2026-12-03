@@ -6,7 +6,7 @@
  */
 import { api } from '../../../../../../lib/api';
 import { importColumnsFor } from '../../../../../../lib/import-columns';
-import type { ImportRunDetail, OwnOrganization } from '../../../../../../lib/types';
+import type { ImportRunDetail, OrganizationSettings } from '../../../../../../lib/types';
 
 const cell = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
@@ -14,7 +14,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const [run, organization] = await Promise.all([
     api<ImportRunDetail>(`/students/imports/${id}`),
-    api<OwnOrganization>('/organization'),
+    api<OrganizationSettings>('/organization/settings'),
   ]);
   const columns = importColumnsFor(organization.admissionNumbering).map((c) => c.name);
   const lines = [

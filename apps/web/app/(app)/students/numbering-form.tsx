@@ -5,10 +5,10 @@
  * For the whole organization ("students.settings.update" there); the API checks it again.
  */
 import { ActionForm, Field, Input, Select } from '@eduplatform/ui';
-import type { OwnOrganization } from '../../../lib/types';
+import type { OrganizationSettings } from '../../../lib/types';
 import { setNumbering } from './actions';
 
-export function NumberingForm({ organization }: { organization: OwnOrganization }) {
+export function NumberingForm({ organization }: { organization: OrganizationSettings }) {
   return (
     <ActionForm action={setNumbering} submitLabel="Save">
       <Field label="Automatic admission numbers" htmlFor="mode">

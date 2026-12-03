@@ -12,7 +12,7 @@ import { ActionForm, Badge, Field, Input, PageHeader } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
 import { canAt, getMe } from '../../../../lib/me';
-import type { OwnOrganization, Roster } from '../../../../lib/types';
+import type { OrganizationSettings, Roster } from '../../../../lib/types';
 import { saveRegister } from '../actions';
 import { shiftDay, STATUS_LABEL, STATUSES } from '../labels';
 
@@ -28,7 +28,7 @@ export default async function MarkAttendancePage({
   const date =
     params.date ||
     new Intl.DateTimeFormat('en-CA', {
-      timeZone: (await api<OwnOrganization>('/organization')).timeZone,
+      timeZone: (await api<OrganizationSettings>('/organization/settings')).timeZone,
     }).format(new Date());
   const roster = await api<Roster>(`/attendance/roster?${new URLSearchParams({ classId, date })}`);
   const place = { branchId: roster.section.branchId };

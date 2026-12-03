@@ -13,7 +13,7 @@ import { api } from '../../../../lib/api';
 import { can, getMe } from '../../../../lib/me';
 import { branchesForWork } from '../../../../lib/places';
 import { pickerData } from '../../../../lib/structure';
-import type { AcademicYear, Branch, OwnOrganization } from '../../../../lib/types';
+import type { AcademicYear, Branch, OrganizationSettings } from '../../../../lib/types';
 import { admitStudent } from '../actions';
 import { AdmissionWizard } from './admission-wizard';
 
@@ -21,7 +21,7 @@ export default async function AddStudentPage() {
   const me = await getMe();
   const [allBranches, organization] = await Promise.all([
     can(me, 'platform.branch.view') ? api<Branch[]>('/branches') : [],
-    api<OwnOrganization>('/organization'),
+    api<OrganizationSettings>('/organization/settings'),
   ]);
   const branches = branchesForWork(me, allBranches, 'students.student.create');
   const back = { href: '/students', label: 'Back to students' };
