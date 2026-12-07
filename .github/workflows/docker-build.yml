@@ -1,4 +1,3 @@
-
 name: Build and Publish Frontend Docker Images
 
 on:
