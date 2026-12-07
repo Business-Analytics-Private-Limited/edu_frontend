@@ -1,0 +1,31 @@
+
+# Exclude locally installed root dependencies
+/node_modules
+
+# Exclude Next.js build output except required standalone files
+**/.next
+
+# Include Web standalone production files
+!apps/web/.next/
+!apps/web/.next/standalone/
+!apps/web/.next/static/
+
+# Include Admin standalone production files
+!apps/admin/.next/
+!apps/admin/.next/standalone/
+!apps/admin/.next/static/
+
+# Exclude Git files
+.git
+**/.git
+
+# Exclude environment files and secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Exclude logs and OS files
+npm-debug.log*
+.DS_Store

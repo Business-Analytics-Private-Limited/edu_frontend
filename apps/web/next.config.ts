@@ -2,8 +2,11 @@
  * Next.js settings for the web app.
  */
 import type { NextConfig } from 'next';
+import path from 'path';
 
 const config: NextConfig = {
+  output: 'standalone',
+  outputFileTracingRoot: path.join(__dirname, '../..'),
   poweredByHeader: false,
   // The ui package is TypeScript source; Next.js compiles it with the app.
   transpilePackages: ['@eduplatform/ui'],
