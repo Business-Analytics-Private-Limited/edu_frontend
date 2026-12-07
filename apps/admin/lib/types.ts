@@ -121,3 +121,34 @@ export interface PlatformAuditEntry {
   details: Record<string, unknown> | null;
   createdAt: string;
 }
+
+/** GET /super-admin/attendance/overview: counts per organization, no names of people (ADR-0039). */
+export interface AttendanceOverview {
+  organizations: {
+    id: string;
+    name: string;
+    type: string;
+    status: 'ACTIVE' | 'SUSPENDED';
+    /** The organization has the Attendance module. */
+    enabled: boolean;
+    branches: number;
+    /** Today in the organization's time zone. */
+    today: string;
+    studentsMarked: number;
+    sectionsMarked: number;
+    percentage: number | null;
+    staffPresent: number;
+    devices: number;
+    devicesOnline: number;
+    lastPunchAt: string | null;
+    alertsLast30Days: number;
+    pendingLeave: number;
+  }[];
+  totals: {
+    organizations: number;
+    withAttendance: number;
+    studentsMarkedToday: number;
+    devices: number;
+    devicesOnline: number;
+  };
+}

@@ -3,8 +3,21 @@
  * 30 days: the percentage, the counts, and every day that wasn't "present" with the remark.
  * Only students linked to the login can be opened (the API answers 404 for any other).
  * With the Evaluation module, the results of LOCKED exams too (ADR-0037), each opening its page.
+ * Attendance (ADR-0039): low-attendance alerts, the leave requests, and a form to ask for leave.
  */
-import { Badge, Card, CardContent, CardHeader, CardTitle, PageHeader } from '@eduplatform/ui';
+import {
+  ActionForm,
+  Badge,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Checkbox,
+  Field,
+  Input,
+  PageHeader,
+  Textarea,
+} from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
 import { getMe } from '../../../../lib/me';
@@ -14,7 +27,13 @@ import type {
   PortalStudent,
   StudentDocument,
 } from '../../../../lib/types';
-import { STATUS_LABEL } from '../../../(app)/attendance/labels';
+import {
+  dayRange,
+  LEAVE_LABEL,
+  LEAVE_VARIANT,
+  STATUS_LABEL,
+} from '../../../(app)/attendance/labels';
+import { askForLeave } from './actions';
 import { RELATIONS } from '../../../(app)/students/labels';
 
 export default async function PortalStudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -45,6 +64,11 @@ export default async function PortalStudentPage({ params }: { params: Promise<{ 
           </Link>
         }
       />
+      {attendance?.alerts?.[0] && (
+        <p className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          {attendance.alerts[0].message}
+        </p>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
@@ -110,6 +134,54 @@ export default async function PortalStudentPage({ params }: { params: Promise<{ 
           </Card>
         )}
       </div>
+
+      {attendance && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Leave</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-6 lg:grid-cols-2">
+            <ActionForm
+              action={askForLeave.bind(null, id)}
+              submitLabel="Ask for leave"
+              resetOnSuccess
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label="From" htmlFor="fromDate">
+                  <Input id="fromDate" name="fromDate" type="date" required />
+                </Field>
+                <Field label="To" htmlFor="toDate" hint="Leave empty for one day">
+                  <Input id="toDate" name="toDate" type="date" />
+                </Field>
+              </div>
+              <Checkbox name="halfDay" label="Half a day" />
+              <Field label="Reason" htmlFor="reason">
+                <Textarea id="reason" name="reason" minLength={3} maxLength={300} required />
+              </Field>
+            </ActionForm>
+            <ul className="flex flex-col gap-2 text-sm">
+              {(attendance.leave ?? []).map((l) => (
+                <li key={l.id} className="rounded-lg border p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">
+                      {dayRange(l.fromDate, l.toDate)}
+                      {l.halfDay ? ' (half day)' : ''}
+                    </span>
+                    <Badge variant={LEAVE_VARIANT[l.status]}>{LEAVE_LABEL[l.status]}</Badge>
+                  </div>
+                  <div className="text-muted-foreground">{l.reason}</div>
+                  {l.decisionNote && (
+                    <div className="text-xs text-muted-foreground">College: {l.decisionNote}</div>
+                  )}
+                </li>
+              ))}
+              {(attendance.leave ?? []).length === 0 && (
+                <li className="text-muted-foreground">No leave requests yet.</li>
+              )}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {me.results && (
         <Card className="mt-6 max-w-xl">

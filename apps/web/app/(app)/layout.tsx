@@ -8,6 +8,8 @@ import { AppShell, Button, UserBadge, type NavItem } from '@eduplatform/ui';
 import {
   Award,
   BarChart3,
+  BellRing,
+  CalendarCheck,
   ArrowUpRight,
   BookOpen,
   Building,
@@ -18,6 +20,7 @@ import {
   ClipboardList,
   FileSpreadsheet,
   FileText,
+  Fingerprint,
   GraduationCap,
   History,
   KeyRound,
@@ -30,6 +33,7 @@ import {
   ShieldCheck,
   Star,
   Upload,
+  UserCheck,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -103,25 +107,64 @@ const STUDENTS_MENU: (NavItem & { permission: string })[] = [
   },
 ];
 
-/** The Attendance menu: only when the organization has the Attendance module. */
-const ATTENDANCE_MENU: (NavItem & { permission: string })[] = [
+/**
+ * The Attendance menu: only when the organization has the Attendance module. An item shows when
+ * the user has any one of its permissions.
+ */
+const ATTENDANCE_MENU: (NavItem & { permission: string[] })[] = [
   {
     href: '/attendance',
     label: 'Attendance',
     icon: <ClipboardCheck />,
-    permission: 'attendance.record.view',
+    permission: ['attendance.record.view'],
+  },
+  {
+    href: '/attendance/me',
+    label: 'My attendance',
+    icon: <UserCheck />,
+    permission: ['attendance.staff.self'],
+  },
+  {
+    href: '/attendance/staff',
+    label: 'Staff attendance',
+    icon: <Users />,
+    permission: ['attendance.staff.view'],
+  },
+  {
+    href: '/attendance/leave',
+    label: 'Leave requests',
+    icon: <CalendarCheck />,
+    permission: ['attendance.leave.view', 'attendance.leave.approve'],
   },
   {
     href: '/attendance/report',
     label: 'Reports',
     icon: <BarChart3 />,
-    permission: 'attendance.report.view',
+    permission: ['attendance.report.view'],
+  },
+  {
+    href: '/attendance/import',
+    label: 'Import attendance',
+    icon: <Upload />,
+    permission: ['attendance.record.import'],
+  },
+  {
+    href: '/attendance/devices',
+    label: 'Devices',
+    icon: <Fingerprint />,
+    permission: ['attendance.device.view'],
+  },
+  {
+    href: '/attendance/alerts',
+    label: 'Alerts',
+    icon: <BellRing />,
+    permission: ['attendance.alert.view'],
   },
   {
     href: '/attendance/settings',
     label: 'Attendance settings',
     icon: <Settings />,
-    permission: 'attendance.policy.update',
+    permission: ['attendance.policy.update', 'attendance.calendar.update'],
   },
 ];
 
@@ -204,7 +247,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ? STUDENTS_MENU.filter((item) => can(me, item.permission))
     : [];
   const attendance = me.enabledModules.includes('attendance')
-    ? ATTENDANCE_MENU.filter((item) => can(me, item.permission))
+    ? ATTENDANCE_MENU.filter((item) => item.permission.some((p) => can(me, p)))
     : [];
   const evaluation = me.enabledModules.includes('evaluation')
     ? EVALUATION_MENU.filter((item) => can(me, item.permission))

@@ -20,7 +20,14 @@ import {
 import Link from 'next/link';
 import { api } from '../../lib/api';
 import { can, canAt, getMe } from '../../lib/me';
-import type { Branch, Dashboard, Grant } from '../../lib/types';
+import { AttendanceWidgets } from '../../components/attendance-dashboard';
+import type {
+  AttendanceDashboard,
+  Branch,
+  Dashboard,
+  Grant,
+  OrganizationSettings,
+} from '../../lib/types';
 
 /** Module names, and whether their screens exist yet. */
 const MODULES: Record<string, { name: string; live: boolean }> = {
@@ -34,9 +41,12 @@ const MODULES: Record<string, { name: string; live: boolean }> = {
 
 export default async function DashboardPage() {
   const me = await getMe();
-  const [data, branches] = await Promise.all([
+  const attendanceOn = me.enabledModules.includes('attendance');
+  const [data, branches, attendance, organization] = await Promise.all([
     api<Dashboard>('/dashboard'),
     can(me, 'platform.branch.view') ? api<Branch[]>('/branches') : [],
+    attendanceOn ? api<AttendanceDashboard>('/attendance/dashboard') : null,
+    attendanceOn ? api<OrganizationSettings>('/organization/settings') : null,
   ]);
 
   // Branch names, for "Branch admin · KPHB".
@@ -98,6 +108,10 @@ export default async function DashboardPage() {
           </Card>
         ))}
       </div>
+
+      {attendance?.enabled && organization && (
+        <AttendanceWidgets data={attendance} timeZone={organization.timeZone} />
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card>
