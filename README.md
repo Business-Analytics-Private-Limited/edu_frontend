@@ -41,10 +41,6 @@ Try it:
 
 Before you push: `npm run lint && npm run typecheck && npm run build`. CI runs the same.
 
-## Production
-
-Both apps run on the production server as Docker images built from this repository's `Dockerfile` (`APP=web` or `APP=admin`, Next.js standalone output). The backend repository holds everything else: `deploy/docker-compose.prod.yml` builds and starts them next to the API, and its guide `docs/guides/deploy-vps.md` sets up the server step by step. **Actions → Deploy → Run workflow** here deploys both repositories.
-
 ## How a page works (read this first)
 
 Every page follows the same pattern. Take **Branches** (`apps/web/app/(app)/branches/`):
