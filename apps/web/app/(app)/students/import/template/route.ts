@@ -6,13 +6,13 @@
  */
 import { api } from '../../../../../lib/api';
 import { importColumnsFor } from '../../../../../lib/import-columns';
-import type { OwnOrganization } from '../../../../../lib/types';
+import type { OrganizationSettings } from '../../../../../lib/types';
 
 /** A CSV cell: quoted when it holds a comma, quote or line break. */
 const cell = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
 
 export async function GET() {
-  const organization = await api<OwnOrganization>('/organization');
+  const organization = await api<OrganizationSettings>('/organization/settings');
   const columns = importColumnsFor(organization.admissionNumbering);
   const lines = [
     columns.map((c) => c.name).join(','),
