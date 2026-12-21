@@ -2,7 +2,7 @@
  * The shapes of the API's answers used by the web app.
  * See all of them in Swagger: http://localhost:3000/api/docs
  */
-export type { FormState, PermissionResource } from '@eduplatform/ui';
+export type { FormState, PermissionResource, ResetPasswordResult } from '@eduplatform/ui';
 
 /**
  * GET /auth/me: who is logged in, their roles, their permissions (everything any of their
@@ -72,11 +72,28 @@ export interface OwnOrganization {
   yearLevel: number;
   weeklyOffDays: number[];
   timeZone: string;
-  attendanceCorrectionDays: number;
   admissionNumbering: AdmissionNumbering;
   admissionNoPattern: string | null;
   modules: { key: string; name: string }[];
 }
+
+/**
+ * GET /organization/settings: what screens need to work, for every staff user (no contact
+ * details, no modules). Use it instead of /organization outside the Organization page.
+ */
+export type OrganizationSettings = Pick<
+  OwnOrganization,
+  | 'id'
+  | 'name'
+  | 'code'
+  | 'type'
+  | 'levelNames'
+  | 'yearLevel'
+  | 'weeklyOffDays'
+  | 'timeZone'
+  | 'admissionNumbering'
+  | 'admissionNoPattern'
+>;
 
 /** INACTIVE = closed: records stay readable, nothing new happens there (ADR-0026). */
 export type PlaceStatus = 'ACTIVE' | 'INACTIVE';
@@ -452,15 +469,39 @@ export interface PromotionRun {
   undoneAt: string | null;
 }
 
-// --- Attendance module ---------------------------------------------------------------------------
+// --- Attendance module (backend ADR-0021, ADR-0039) ---------------------------------------------
 
 export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'ON_LEAVE';
 export type AttendanceCounts = Record<AttendanceStatus, number>;
+/** Where a mark came from: a person, a file, a device, approved leave. */
+export type AttendanceSource = 'MANUAL' | 'IMPORT' | 'BIOMETRIC' | 'LEAVE';
+export type MarkingMode = 'DAILY' | 'PERIOD';
+export type MergeRule = 'MANUAL_WINS' | 'BIOMETRIC_WINS';
+export type AlertChannel = 'APP' | 'SMS' | 'EMAIL';
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type AttendancePerson = 'STUDENT' | 'STAFF';
+export type PunchState = 'PROCESSED' | 'UNMAPPED' | 'IGNORED';
+
+/** A period of the day at a branch that marks per period. */
+export interface AttendancePeriod {
+  id: string;
+  number: number;
+  name: string;
+  startsAt: string;
+  endsAt: string;
+}
 
 /** GET /attendance/roster */
 export interface Roster {
   date: string;
   today: string;
+  /** 0 = the whole day. */
+  period: number;
+  markingMode: MarkingMode;
+  periods: AttendancePeriod[];
+  lockDays: number;
+  /** Older than the lock period: only someone who may unlock can change it (with a reason). */
+  locked: boolean;
   section: { id: string; name: string; label: string; branchId: string };
   academicYear: { id: string; name: string } | null;
   workingDay: boolean;
@@ -476,9 +517,32 @@ export interface Roster {
     rollNo: string | null;
     status: AttendanceStatus | null;
     remark: string | null;
+    source: AttendanceSource | null;
+    inTime: string | null;
     corrected: boolean;
+    onLeave: boolean;
     /** Already marked that day in the section they moved from (saving moves it here). */
     markedIn: string | null;
+  }[];
+}
+
+/** GET /attendance/history: every version of one student's mark on one day. */
+export interface AttendanceHistory {
+  student: { id: string; fullName: string; admissionNo: string };
+  date: string;
+  period: number;
+  versions: {
+    id: string;
+    status: AttendanceStatus;
+    remark: string | null;
+    source: AttendanceSource;
+    section: string;
+    current: boolean;
+    reason: string | null;
+    inTime: string | null;
+    outTime: string | null;
+    by: string;
+    at: string;
   }[];
 }
 
@@ -487,6 +551,9 @@ export interface DailySummary {
   date: string;
   today: string;
   branch: { id: string; name: string };
+  markingMode: MarkingMode;
+  /** How many periods the branch has (period mode). */
+  periods: number;
   academicYear: { id: string; name: string } | null;
   workingDay: boolean;
   reason: string | null;
@@ -494,6 +561,7 @@ export interface DailySummary {
     section: { id: string; name: string };
     students: number;
     marked: boolean;
+    periodsMarked?: number;
     counts: AttendanceCounts;
   }[];
 }
@@ -516,6 +584,14 @@ export interface SectionReport {
   }[];
 }
 
+/** GET /attendance/reports/:kind (format json): one table, also downloadable. */
+export interface ReportTable {
+  title: string;
+  subtitle: string;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string | number | null>[];
+}
+
 /** GET /students/:id/attendance */
 export interface StudentAttendance {
   from: string;
@@ -526,10 +602,264 @@ export interface StudentAttendance {
     date: string;
     status: AttendanceStatus;
     remark: string | null;
+    source: AttendanceSource;
     corrected: boolean;
     correctionReason: string | null;
   }[];
 }
+
+/** The rules of attendance. In `own`, null = "use the organization's value" (for a branch). */
+export interface AttendanceRules {
+  markingMode: MarkingMode | null;
+  weeklyOffDays: number[] | null;
+  lockDays: number | null;
+  threshold: number | null;
+  alertChannels: AlertChannel[] | null;
+  mergeRule: MergeRule | null;
+}
+
+/** GET /attendance/settings?branchId= */
+export interface AttendanceSettings {
+  branchId: string | null;
+  today: string;
+  own: AttendanceRules;
+  effective: {
+    markingMode: MarkingMode;
+    weeklyOffDays: number[];
+    lockDays: number;
+    threshold: number;
+    alertChannels: AlertChannel[];
+    mergeRule: MergeRule;
+    timeZone: string;
+  };
+}
+
+/** GET /attendance/calendar */
+export interface AttendanceCalendar {
+  days: { date: string; working: boolean; reason: string | null }[];
+  exceptions: { id: string; date: string; working: boolean; note: string }[];
+}
+
+/** GET /attendance/shifts */
+export interface AttendanceShift {
+  id: string;
+  branchId: string;
+  name: string;
+  appliesTo: AttendancePerson;
+  startsAt: string;
+  endsAt: string;
+  graceMinutes: number;
+  halfDayAfterMinutes: number;
+  earlyLeaveMinutes: number;
+  minFullDayMinutes: number;
+  isDefault: boolean;
+  classIds: string[];
+  userIds: string[];
+}
+
+/** GET /attendance/staff/me */
+export interface MyStaffAttendance {
+  today: string;
+  branches: { id: string; name: string }[];
+  record: {
+    branchId: string;
+    status: AttendanceStatus;
+    checkIn: string | null;
+    checkOut: string | null;
+    remark: string | null;
+    source: AttendanceSource;
+  } | null;
+}
+
+/** GET /attendance/staff?branchId=&date= */
+export interface StaffDay {
+  date: string;
+  today: string;
+  branch: { id: string; name: string };
+  workingDay: boolean;
+  reason: string | null;
+  locked: boolean;
+  staff: {
+    userId: string;
+    name: string;
+    roles: string[];
+    status: AttendanceStatus | null;
+    /** "09:05", in the organization's time zone. */
+    checkIn: string | null;
+    checkOut: string | null;
+    remark: string | null;
+    source: AttendanceSource | null;
+    corrected: boolean;
+  }[];
+}
+
+/** GET /attendance/leave-requests */
+export interface LeaveRequest {
+  id: string;
+  branchId: string;
+  person: AttendancePerson;
+  studentId: string | null;
+  userId: string | null;
+  personName: string;
+  fromDate: string;
+  toDate: string;
+  halfDay: boolean;
+  reason: string;
+  status: LeaveStatus;
+  requestedByName: string;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+  canDecide?: boolean;
+  canCancel?: boolean;
+}
+
+/** POST /attendance/imports: with dryRun, a check (nothing saved); without, the saved run. */
+export type AttendanceImportResult =
+  | {
+      dryRun: true;
+      total: number;
+      valid: number;
+      excluded: AttendanceImportProblem[];
+      preview: {
+        row: number;
+        student: string;
+        date: string;
+        period: number;
+        status: AttendanceStatus;
+      }[];
+    }
+  | {
+      dryRun: false;
+      id: string;
+      code: string;
+      total: number;
+      saved: number;
+      excluded: AttendanceImportProblem[];
+    };
+
+export interface AttendanceImportProblem {
+  row: number;
+  admissionNo: string;
+  date: string;
+  problem: string;
+}
+
+/** GET /attendance/imports */
+export interface AttendanceImportRun {
+  id: string;
+  code: string;
+  branchId: string;
+  fileName: string;
+  rowsTotal: number;
+  rowsSaved: number;
+  excludedCount: number;
+  createdByName: string;
+  createdAt: string;
+}
+
+/** GET /attendance/imports/:id */
+export interface AttendanceImportDetail extends Omit<AttendanceImportRun, 'excludedCount'> {
+  excluded: AttendanceImportProblem[];
+}
+
+/** GET /attendance/devices */
+export interface AttendanceDevice {
+  id: string;
+  branchId: string;
+  name: string;
+  serialNo: string;
+  kind: 'FINGERPRINT' | 'FACE';
+  protocol: 'JSON' | 'ICLOCK';
+  isActive: boolean;
+  lastSeenAt: string | null;
+  online: boolean;
+}
+
+/** GET /attendance/device-users */
+export interface DeviceUser {
+  id: string;
+  branchId: string;
+  deviceUserId: string;
+  person: AttendancePerson;
+  studentId: string | null;
+  userId: string | null;
+  personName: string;
+}
+
+/** GET /attendance/punches */
+export interface Punch {
+  id: string;
+  deviceId: string;
+  deviceName: string;
+  deviceUserId: string;
+  punchedAt: string;
+  receivedAt: string;
+  state: PunchState;
+  note: string | null;
+}
+
+/** GET /attendance/alerts */
+export interface AttendanceAlert {
+  id: string;
+  branchId: string;
+  studentId: string;
+  studentName: string;
+  month: string;
+  percentage: number;
+  threshold: number;
+  channel: AlertChannel;
+  /** Masked, e.g. 98******10. */
+  recipient: string | null;
+  message: string;
+  status: 'SENT' | 'LOGGED' | 'FAILED';
+  createdAt: string;
+}
+
+/** One branch's students today (dashboard). */
+export interface BranchToday {
+  branchId: string;
+  name: string;
+  workingDay: boolean;
+  reason: string | null;
+  students: number;
+  sections: number;
+  sectionsMarked: number;
+  counts: AttendanceCounts;
+  percentage: number | null;
+}
+
+/** GET /attendance/dashboard: each widget is null when the user may not see it. */
+export type AttendanceDashboard =
+  | { enabled: false }
+  | {
+      enabled: true;
+      today: string;
+      threshold: number;
+      students: {
+        branches: BranchToday[];
+        total: Omit<BranchToday, 'branchId' | 'name' | 'workingDay' | 'reason'>;
+      } | null;
+      trend: { date: string; percentage: number | null }[] | null;
+      staff:
+        | {
+            branchId: string;
+            name: string;
+            staff: number;
+            counts: AttendanceCounts;
+            notMarked: number;
+          }[]
+        | null;
+      me: {
+        status: AttendanceStatus | null;
+        checkIn: string | null;
+        checkOut: string | null;
+      } | null;
+      pendingLeave: number | null;
+      defaulters: number | null;
+      devices: { total: number; online: number; unmappedPunches: number } | null;
+    };
 
 // --- Parent and student portal -------------------------------------------------------------------
 
@@ -562,6 +892,8 @@ export interface PortalMe {
   name: string;
   kind: 'parent' | 'student';
   attendance: boolean;
+  /** The Evaluation module is on: results of locked exams (ADR-0037). */
+  results?: boolean;
   students: PortalStudent[];
 }
 
@@ -571,7 +903,23 @@ export interface PortalAttendance {
   to: string;
   counts: AttendanceCounts;
   percentage: number | null;
-  days: { date: string; status: AttendanceStatus; remark: string | null }[];
+  days: {
+    date: string;
+    status: AttendanceStatus;
+    remark: string | null;
+    inTime?: string | null;
+    source?: AttendanceSource;
+  }[];
+  /** The student's leave requests (ADR-0039). */
+  leave?: LeaveRequest[];
+  /** Low-attendance alerts shown in the app. */
+  alerts?: {
+    month: string;
+    percentage: number;
+    threshold: number;
+    message: string;
+    createdAt: string;
+  }[];
 }
 
 // --- Student documents ---------------------------------------------------------------------------
@@ -602,4 +950,297 @@ export interface StudentDocuments {
   documents: StudentDocument[];
   /** Required types without an (accepted) document yet. */
   missing: { id: string; name: string }[];
+}
+
+// --- Evaluation (backend ADR-0035) ---------------------------------------------------------------
+
+export interface ExamType {
+  id: string;
+  name: string;
+  code: string;
+  description: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  examCount: number;
+}
+
+export type ExamStatus = 'OPEN' | 'LOCKED';
+export type MarkStatus = 'PRESENT' | 'ABSENT' | 'EXEMPT';
+
+export interface ExamListItem {
+  id: string;
+  name: string;
+  examType: { name: string; code: string };
+  academicYear: { id: string; name: string };
+  appliesTo: { classId: string; label: string };
+  /** null = every branch. */
+  branch: { id: string; name: string } | null;
+  startsOn: string;
+  endsOn: string;
+  status: ExamStatus;
+  subjectCount: number;
+  marksEntered: number;
+}
+
+export interface ExamSubjectInfo {
+  examSubjectId: string;
+  subjectId: string;
+  code: string;
+  name: string;
+  maxMarks: number;
+  passMarks: number;
+  examDate: string | null;
+  /** What the exam covers in this subject ("Ch 1-4, Trigonometry"). */
+  portion: string | null;
+  /** The syllabus chapters the exam covers in this subject (ADR-0037), in syllabus order. */
+  chapters: { id: string; name: string }[];
+}
+
+/** GET /exams/subject-options: the subjects of the part of the structure chosen for an exam. */
+export interface ExamSubjectOptions {
+  appliesTo: { classId: string; label: string };
+  /** How many active sections take part. */
+  sections: number;
+  /** Sections with no subjects attached yet: they take every subject of the exam. */
+  sectionsWithoutSubjects: number;
+  /** Subjects attached to those sections (or classes above them). */
+  subjects: {
+    id: string;
+    code: string;
+    name: string;
+    /** How many of the sections have it. */
+    sections: number;
+    /** Where it is attached, e.g. "Junior (1st Year) › BiPC". */
+    attachedTo: string[];
+    /** The subject's syllabus chapters in use, to tick. */
+    chapters: { id: string; name: string }[];
+  }[];
+  /** The organization's other active subjects. */
+  otherSubjects: {
+    id: string;
+    code: string;
+    name: string;
+    chapters: { id: string; name: string }[];
+  }[];
+}
+
+export interface ExamDetail {
+  id: string;
+  name: string;
+  examType: { id: string; name: string; code: string };
+  academicYear: { id: string; name: string };
+  appliesTo: { classId: string; label: string };
+  branch: { id: string; name: string } | null;
+  startsOn: string;
+  endsOn: string;
+  status: ExamStatus;
+  /** The grades used: the exam's own (`own`) or the organization's default; null = no grades. */
+  gradingScheme: { id: string; name: string; own: boolean } | null;
+  subjects: ExamSubjectInfo[];
+  sections: {
+    id: string;
+    label: string;
+    branchId: string;
+    branchName: string;
+    /** The exam's subjects this section has. */
+    subjectIds: string[];
+    students: number;
+    marksExpected: number;
+    marksEntered: number;
+    canEnter: boolean;
+  }[];
+  uploadCount: number;
+}
+
+export interface MarkCell {
+  status: MarkStatus;
+  marks: number | null;
+}
+
+export interface MarksGrid {
+  exam: { id: string; name: string; status: ExamStatus };
+  section: { id: string; label: string; branchId: string };
+  subjects: ExamSubjectInfo[];
+  canEnter: boolean;
+  students: {
+    studentId: string;
+    admissionNo: string;
+    fullName: string;
+    rollNo: string | null;
+    /** subject id -> mark */
+    marks: Record<string, MarkCell>;
+  }[];
+}
+
+export interface MarksUploadResult {
+  totalRows: number;
+  readyRows: number;
+  marksToSave: number;
+  saved: number;
+  excluded: {
+    row: number;
+    admissionNo: string | null;
+    reasons: string[];
+    values: Record<string, string>;
+  }[];
+  subjects: string[];
+  unknownColumns: string[];
+  upload: { id: string; code: string } | null;
+}
+
+export interface MarksUpload {
+  id: string;
+  code: string;
+  number: number;
+  examId: string;
+  fileName: string | null;
+  totalRows: number;
+  savedCount: number;
+  excludedCount: number;
+  uploadedByName: string;
+  createdAt: string;
+  excludedRows?: MarksUploadResult['excluded'];
+  exam?: { id: string; name: string };
+}
+
+export interface ExamResults {
+  exam: { id: string; name: string; status: ExamStatus };
+  gradingScheme: GradingScheme | null;
+  subjects: ExamSubjectInfo[];
+  sections: { id: string; label: string; branchId: string }[];
+  summary: {
+    students: number;
+    passed: number;
+    failed: number;
+    incomplete: number;
+    averagePercentage: number | null;
+  };
+  students: {
+    studentId: string;
+    admissionNo: string;
+    fullName: string;
+    rollNo: string | null;
+    section: { id: string; label: string };
+    /** The student's subjects in this exam (their section's, plus any with a mark). */
+    subjectIds: string[];
+    marks: Record<string, MarkCell>;
+    total: number;
+    maxTotal: number;
+    percentage: number | null;
+    result: 'PASS' | 'FAIL' | 'INCOMPLETE';
+    /** subject id -> grade (ADR-0037); empty without a grading scheme. */
+    subjectGrades: Record<string, string>;
+    grade: string | null;
+    gpa: number | null;
+    sectionRank: number | null;
+    examRank: number | null;
+  }[];
+}
+
+// --- Evaluation part 2 (backend ADR-0037) --------------------------------------------------------
+
+export interface GradingBand {
+  grade: string;
+  minPercentage: number;
+  gradePoint: number | null;
+  remark: string | null;
+}
+
+/** GET /grading-schemes; bands highest first. */
+export interface GradingScheme {
+  id: string;
+  name: string;
+  bands: GradingBand[];
+  isDefault?: boolean;
+  examCount?: number;
+}
+
+/** GET /report-card-settings */
+export interface ReportCardSettings {
+  title: string;
+  headerLine: string | null;
+  footerNote: string | null;
+  signatureLabels: string[];
+  hasLogo: boolean;
+}
+
+/** GET /subjects/:id/chapters */
+export interface SubjectChapters {
+  subject: { id: string; code: string; name: string };
+  chapters: { id: string; name: string; sortOrder: number; isActive: boolean }[];
+}
+
+export interface OverviewSummary {
+  students: number;
+  passed: number;
+  failed: number;
+  incomplete: number;
+  passPercentage: number | null;
+  averagePercentage: number | null;
+  highestPercentage: number | null;
+  toppers: {
+    studentId: string;
+    fullName: string;
+    admissionNo: string;
+    percentage: number | null;
+    examRank: number | null;
+  }[];
+}
+
+/** GET /exams/:id/overview */
+export interface ExamOverview {
+  exam: { id: string; name: string; status: ExamStatus };
+  everything: OverviewSummary;
+  byBranch: (OverviewSummary & { id: string; label: string })[];
+  byGroup: (OverviewSummary & { id: string; label: string })[];
+  bySection: (OverviewSummary & { id: string; label: string })[];
+  subjects: {
+    subjectId: string;
+    code: string;
+    name: string;
+    maxMarks: number;
+    students: number;
+    averagePercentage: number | null;
+    passPercentage: number | null;
+    highest: number | null;
+  }[];
+  weakSubjects: ExamOverview['subjects'];
+  gradeSpread: { grade: string; students: number }[] | null;
+}
+
+/** GET /exam-overview?academicYearId= */
+export interface YearOverviewRow {
+  id: string;
+  name: string;
+  examType: { name: string; code: string };
+  startsOn: string;
+  status: ExamStatus;
+  students: number;
+  passed: number;
+  failed: number;
+  incomplete: number;
+  passPercentage: number | null;
+  averagePercentage: number | null;
+}
+
+/** GET /portal/students/:id/exams/:examId (the list leaves out `subjects`). */
+export interface PortalExamResult {
+  exam: { id: string; name: string; examType: string; startsOn: string; endsOn: string };
+  section: string;
+  subjects?: {
+    code: string;
+    name: string;
+    maxMarks: number;
+    passMarks: number;
+    status: MarkStatus | null;
+    marks: number | null;
+    grade: string | null;
+  }[];
+  total: number;
+  maxTotal: number;
+  percentage: number | null;
+  result: 'PASS' | 'FAIL' | 'INCOMPLETE';
+  grade: string | null;
+  gpa: number | null;
+  sectionRank: number | null;
 }

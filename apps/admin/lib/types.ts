@@ -103,7 +103,7 @@ export interface PredefinedRole {
 }
 
 /** What a form's server action returns: a message to show, or nothing. */
-export type { FormState, PermissionResource } from '@eduplatform/ui';
+export type { FormState, PermissionResource, ResetPasswordResult } from '@eduplatform/ui';
 
 /** One entry of the audit log, as the super admin sees it (ADR-0027). */
 export interface PlatformAuditEntry {
@@ -120,4 +120,35 @@ export interface PlatformAuditEntry {
   entityId: string | null;
   details: Record<string, unknown> | null;
   createdAt: string;
+}
+
+/** GET /super-admin/attendance/overview: counts per organization, no names of people (ADR-0039). */
+export interface AttendanceOverview {
+  organizations: {
+    id: string;
+    name: string;
+    type: string;
+    status: 'ACTIVE' | 'SUSPENDED';
+    /** The organization has the Attendance module. */
+    enabled: boolean;
+    branches: number;
+    /** Today in the organization's time zone. */
+    today: string;
+    studentsMarked: number;
+    sectionsMarked: number;
+    percentage: number | null;
+    staffPresent: number;
+    devices: number;
+    devicesOnline: number;
+    lastPunchAt: string | null;
+    alertsLast30Days: number;
+    pendingLeave: number;
+  }[];
+  totals: {
+    organizations: number;
+    withAttendance: number;
+    studentsMarkedToday: number;
+    devices: number;
+    devicesOnline: number;
+  };
 }

@@ -23,7 +23,7 @@ import { StudentFields } from '../../../../../components/student-fields';
 import { api } from '../../../../../lib/api';
 import { canAt, getMe } from '../../../../../lib/me';
 import { ADMISSION_NO_PATTERN, ADMISSION_NO_TITLE } from '../../../../../lib/student-rules';
-import type { OwnOrganization, StudentProfile } from '../../../../../lib/types';
+import type { OrganizationSettings, StudentProfile } from '../../../../../lib/types';
 import { updateStudent } from '../../actions';
 
 export default async function EditStudentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -31,7 +31,7 @@ export default async function EditStudentPage({ params }: { params: Promise<{ id
   const [me, student, organization] = await Promise.all([
     getMe(),
     api<StudentProfile>(`/students/${id}`),
-    api<OwnOrganization>('/organization'),
+    api<OrganizationSettings>('/organization/settings'),
   ]);
   const back = { href: `/students/${id}`, label: `Back to ${student.fullName}` };
   if (!canAt(me, 'students.student.update', { branchId: student.branchId })) {
