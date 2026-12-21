@@ -5,6 +5,9 @@
  * subjects don't count; absent, or below the pass marks, in a subject is a FAIL.
  * With a grading scheme (ADR-0037) each mark shows its grade, plus the overall grade and GPA.
  * Each student's report card is a PDF; "Report cards" gives the shown students in one PDF.
+ * Intermediate exams (ADR-0041): each mark shows its rank in that subject over the whole exam;
+ * a subject without pass marks is never failed, and a student with no such subject at all is
+ * COMPLETE ("Marks in") instead of Pass; marks may be below zero (negative marking).
  */
 import {
   Badge,
@@ -37,6 +40,8 @@ const RESULT = {
   PASS: { label: 'Pass', variant: 'success' },
   FAIL: { label: 'Fail', variant: 'destructive' },
   INCOMPLETE: { label: 'Incomplete', variant: 'outline' },
+  // No pass marks in the exam (ADR-0041): marks and ranks only.
+  COMPLETE: { label: 'Marks in', variant: 'default' },
 } as const;
 
 export default async function ResultsPage({
@@ -55,13 +60,15 @@ export default async function ResultsPage({
   const s = results.summary;
   const graded = results.gradingScheme !== null;
   const withGpa = results.students.some((st) => st.gpa !== null);
+  // An exam without any pass marks (JEE, EAMCET, NEET): no Passed / Failed counts.
+  const passFail = results.subjects.some((sub) => sub.passMarks !== null);
 
   return (
     <>
       <PageHeader
         back={{ href: `/evaluation/exams/${id}`, label: 'Back to the exam' }}
         title={`${results.exam.name}: results`}
-        description={`Ranks are over everyone in the exam, so they are the same on every screen. Exempt subjects don't count.${
+        description={`Ranks (total and per subject) are over everyone in the exam, so they are the same on every screen. Exempt subjects don't count.${
           graded ? ` Grades: ${results.gradingScheme?.name}.` : ''
         }`}
         actions={
@@ -93,13 +100,21 @@ export default async function ResultsPage({
       </AutoSubmitForm>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {[
-          ['Students', s.students],
-          ['Passed', s.passed],
-          ['Failed', s.failed],
-          ['Incomplete', s.incomplete],
-          ['Average', s.averagePercentage === null ? '—' : `${s.averagePercentage}%`],
-        ].map(([label, value]) => (
+        {(passFail
+          ? [
+              ['Students', s.students],
+              ['Passed', s.passed],
+              ['Failed', s.failed],
+              ['Incomplete', s.incomplete],
+              ['Average', s.averagePercentage === null ? '—' : `${s.averagePercentage}%`],
+            ]
+          : [
+              ['Students', s.students],
+              ['Marks in', s.complete],
+              ['Incomplete', s.incomplete],
+              ['Average', s.averagePercentage === null ? '—' : `${s.averagePercentage}%`],
+            ]
+        ).map(([label, value]) => (
           <Card key={label}>
             <CardHeader>
               <CardTitle className="text-sm font-medium text-muted-foreground">{label}</CardTitle>
@@ -156,8 +171,10 @@ export default async function ResultsPage({
               {results.subjects.map((sub) => {
                 const cell = st.marks[sub.subjectId];
                 const low =
-                  cell?.status === 'ABSENT' ||
-                  (cell?.status === 'PRESENT' && (cell.marks ?? 0) < sub.passMarks);
+                  sub.passMarks !== null &&
+                  (cell?.status === 'ABSENT' ||
+                    (cell?.status === 'PRESENT' && (cell.marks ?? 0) < sub.passMarks));
+                const subjectRank = st.subjectRanks[sub.subjectId];
                 return (
                   <Td
                     key={sub.subjectId}
@@ -167,9 +184,11 @@ export default async function ResultsPage({
                     {st.subjectIds.includes(sub.subjectId) ? (
                       <>
                         {shown(cell)}
-                        {st.subjectGrades[sub.subjectId] && (
-                          <span className="block text-[11px] text-muted-foreground">
-                            {st.subjectGrades[sub.subjectId]}
+                        {(st.subjectGrades[sub.subjectId] || subjectRank) && (
+                          <span className="block whitespace-nowrap text-[11px] font-normal text-muted-foreground">
+                            {[st.subjectGrades[sub.subjectId], subjectRank && `rank ${subjectRank}`]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         )}
                       </>

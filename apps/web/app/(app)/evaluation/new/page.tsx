@@ -10,8 +10,21 @@
  *      subjects of a class), ticked; the organization's other subjects are folded away below.
  * Every active section under the chosen part takes part, and each section is expected to have
  * marks only in its own subjects.
+ *
+ * Intermediate colleges (backend ADR-0041): step 1 also chooses the exam type, and step 2 then
+ * ticks the type's usual subjects with their maximum and pass marks (empty = no pass mark) and
+ * its negative-marks setting, so a weekly MAINS test needs only a name and a date.
  */
-import { ActionForm, Button, EmptyState, Field, Input, PageHeader, Select } from '@eduplatform/ui';
+import {
+  ActionForm,
+  Button,
+  Checkbox,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+} from '@eduplatform/ui';
 import { FileSpreadsheet } from 'lucide-react';
 import { AutoSubmitForm } from '../../../../components/auto-submit-form';
 import { api } from '../../../../lib/api';
@@ -35,7 +48,7 @@ import { SubjectTable } from '../subject-table';
 export default async function NewExamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ branchId?: string; classId?: string }>;
+  searchParams: Promise<{ branchId?: string; classId?: string; examTypeId?: string }>;
 }) {
   const params = await searchParams;
   const me = await getMe();
@@ -73,6 +86,24 @@ export default async function NewExamPage({
     );
   }
 
+  // The type chosen in step 1: step 2 starts with its usual subjects (its pattern).
+  const type = activeTypes.find((t) => t.id === params.examTypeId) ?? activeTypes[0];
+  const pattern = new Map(type.subjects.map((s) => [s.subjectId, s]));
+  /** A subject row as the pattern says (ticked, maximum, pass marks), or as `ticked` says. */
+  const fromPattern = (s: { id: string }, ticked: boolean) => {
+    const p = pattern.get(s.id);
+    if (pattern.size === 0) return { ticked };
+    return p ? { ticked: true, maxMarks: p.maxMarks, passMarks: p.passMarks } : { ticked: false };
+  };
+  // The pattern's subjects first, in its order (PHY, CHE, MAT), as on the college's sheets.
+  const order = [...pattern.keys()];
+  const patternFirst = <T extends { id: string }>(rows: T[]) =>
+    [...rows].sort(
+      (a, b) =>
+        (order.includes(a.id) ? order.indexOf(a.id) : order.length) -
+        (order.includes(b.id) ? order.indexOf(b.id) : order.length),
+    );
+
   const perBranch = await Promise.all(
     branches.map((b) => api<BranchSections>(`/branches/${b.id}/sections`)),
   );
@@ -102,7 +133,21 @@ export default async function NewExamPage({
         description="First choose where the exam is held, then its details and subjects. Every active section under that part takes part."
       />
       <AutoSubmitForm className="mb-6 grid max-w-4xl gap-4 rounded-2xl border bg-card p-4 shadow-sm sm:grid-cols-2">
-        <h2 className="text-base font-semibold sm:col-span-2">1. Where the exam is held</h2>
+        <h2 className="text-base font-semibold sm:col-span-2">1. The kind of exam and where</h2>
+        <Field
+          label="Exam type *"
+          htmlFor="stepExamTypeId"
+          hint="Its usual subjects are ticked below (Evaluation → Exam types → Subjects)"
+          className="sm:col-span-2"
+        >
+          <Select id="stepExamTypeId" name="examTypeId" defaultValue={type.id}>
+            {activeTypes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name} ({t.code})
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Branch *" htmlFor="branchId" hint="Every branch, or one branch">
           <Select id="branchId" name="branchId" defaultValue={branchId}>
             {everyBranch && <option value="">Every branch</option>}
@@ -162,8 +207,12 @@ export default async function NewExamPage({
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Exam type *" htmlFor="examTypeId">
-              <Select id="examTypeId" name="examTypeId" required>
+            <Field
+              label="Exam type *"
+              htmlFor="examTypeId"
+              hint="To tick another type's usual subjects, change the type in step 1"
+            >
+              <Select id="examTypeId" name="examTypeId" required defaultValue={type.id}>
                 {activeTypes.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name} ({t.code})
@@ -227,10 +276,24 @@ export default async function NewExamPage({
             <Field label="Ends on *" htmlFor="endsOn">
               <Input id="endsOn" name="endsOn" type="date" required />
             </Field>
+            <div className="sm:col-span-2">
+              <Checkbox
+                name="negativeMarks"
+                defaultChecked={type.negativeMarks}
+                label="Negative marks"
+                description="Marks may go below zero, down to minus the maximum (JEE Main, Advanced)"
+              />
+            </div>
           </div>
 
           <div className="grid gap-2">
             <h3 className="text-base font-semibold">Subjects and marks</h3>
+            {pattern.size > 0 && (
+              <p className="text-sm text-muted-foreground">
+                The usual subjects of {type.name} are ticked with their marks. Empty pass marks = no
+                pass or fail: marks and ranks only.
+              </p>
+            )}
             {options.subjects.length > 0 ? (
               <p className="text-sm text-muted-foreground">
                 The subjects of {options.appliesTo.label}, all ticked: untick those not in this
@@ -254,9 +317,9 @@ export default async function NewExamPage({
             )}
             {options.subjects.length > 0 && (
               <SubjectTable
-                rows={options.subjects.map((s) => ({
+                rows={patternFirst(options.subjects).map((s) => ({
                   ...s,
-                  ticked: true,
+                  ...fromPattern(s, true),
                   where:
                     s.sections < options.sections
                       ? `${s.sections} of ${options.sections} sections: ${s.attachedTo.join(', ')}`
@@ -278,7 +341,12 @@ export default async function NewExamPage({
                   </div>
                 </details>
               ) : (
-                <SubjectTable rows={options.otherSubjects.map((s) => ({ ...s, ticked: false }))} />
+                <SubjectTable
+                  rows={patternFirst(options.otherSubjects).map((s) => ({
+                    ...s,
+                    ...fromPattern(s, false),
+                  }))}
+                />
               ))}
           </div>
         </ActionForm>

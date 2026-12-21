@@ -25,13 +25,61 @@ export async function createExamType(_previous: FormState, form: FormData): Prom
         name: text(form, 'name'),
         code: text(form, 'code'),
         description: text(form, 'description'),
+        negativeMarks: form.get('negativeMarks') === 'on',
       },
     });
   } catch (error) {
     return { error: errorMessage(error) };
   }
   revalidatePath('/evaluation/exam-types');
-  return { success: 'Exam type added' };
+  return { success: 'Exam type added: open it to set its subjects' };
+}
+
+/**
+ * The exam type page: name, code, description, negative marks and its pattern (backend
+ * ADR-0041), the subjects a new exam of the type starts with. The subject rows are the same as
+ * the exam forms' (subject-table.tsx); an untouched list is sent as it is, an empty one clears it.
+ */
+export async function updateExamType(
+  id: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const subjects = form
+    .getAll('subject')
+    .map(String)
+    .map((subjectId) => ({
+      subjectId,
+      maxMarks: Number(text(form, `max_${subjectId}`)),
+      passMarks:
+        text(form, `pass_${subjectId}`) === undefined
+          ? null
+          : Number(text(form, `pass_${subjectId}`)),
+    }));
+  if (subjects.some((s) => !Number.isFinite(s.maxMarks) || Number.isNaN(s.passMarks))) {
+    return { error: 'Give the maximum marks (and pass marks, if any) of every ticked subject' };
+  }
+  try {
+    await api(`/exam-types/${id}`, {
+      method: 'PATCH',
+      body: {
+        name: text(form, 'name'),
+        code: text(form, 'code'),
+        description: text(form, 'description') ?? '',
+        negativeMarks: form.get('negativeMarks') === 'on',
+        subjects,
+      },
+    });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath('/evaluation/exam-types');
+  revalidatePath(`/evaluation/exam-types/${id}`);
+  return {
+    success: subjects.length
+      ? `Exam type saved: new exams start with ${subjects.length} subject(s)`
+      : 'Exam type saved (no subjects: each new exam chooses its own)',
+  };
 }
 
 export async function setExamTypeActive(id: string, isActive: boolean): Promise<FormState> {
@@ -68,15 +116,19 @@ function readSubjects(form: FormData) {
     .map((id) => ({
       subjectId: id,
       maxMarks: Number(text(form, `max_${id}`)),
-      passMarks: Number(text(form, `pass_${id}`)),
+      // An empty box = no pass mark: marks and ranks only (backend ADR-0041).
+      passMarks: text(form, `pass_${id}`) === undefined ? null : Number(text(form, `pass_${id}`)),
       examDate: text(form, `date_${id}`),
       portion: text(form, `portion_${id}`),
       // Ticked syllabus chapters of this subject (ADR-0037).
       chapterIds: form.getAll(`chapter_${id}`).map(String),
     }));
   if (subjects.length === 0) return { error: 'Tick at least one subject' };
-  const bad = subjects.find((s) => !Number.isFinite(s.maxMarks) || !Number.isFinite(s.passMarks));
-  if (bad) return { error: 'Give maximum and pass marks for every ticked subject' };
+  const bad = subjects.find(
+    (s) => !Number.isFinite(s.maxMarks) || (s.passMarks !== null && !Number.isFinite(s.passMarks)),
+  );
+  if (bad)
+    return { error: 'Give the maximum marks (and pass marks, if any) of every ticked subject' };
   return { subjects };
 }
 
@@ -98,6 +150,7 @@ export async function createExam(_previous: FormState, form: FormData): Promise<
         startsOn: text(form, 'startsOn'),
         endsOn: text(form, 'endsOn'),
         gradingSchemeId: text(form, 'gradingSchemeId'),
+        negativeMarks: form.get('negativeMarks') === 'on',
         subjects,
       },
     });
@@ -129,6 +182,7 @@ export async function updateExam(
         name: text(form, 'name'),
         startsOn: text(form, 'startsOn'),
         endsOn: text(form, 'endsOn'),
+        negativeMarks: form.get('negativeMarks') === 'on',
         subjects,
       },
     });
@@ -191,7 +245,8 @@ export async function saveMarks(
     else if (value === 'AB' || value === 'A')
       entries.push({ studentId, subjectId, status: 'ABSENT' });
     else if (value === 'EX') entries.push({ studentId, subjectId, status: 'EXEMPT' });
-    else if (/^\d+(\.\d{1,2})?$/.test(value))
+    // A mark below zero only in an exam with negative marks; the API checks (ADR-0041).
+    else if (/^-?\d+(\.\d{1,2})?$/.test(value))
       entries.push({ studentId, subjectId, status: 'PRESENT', marks: Number(value) });
     else problems.push(`"${raw.trim()}" is not a mark`);
   }

@@ -39,7 +39,8 @@ export default async function MarksPage({
             <Th key={s.subjectId} className="text-center">
               {s.code}
               <span className="block text-[11px] font-normal normal-case text-muted-foreground">
-                max {s.maxMarks}, pass {s.passMarks}
+                max {s.maxMarks}
+                {s.passMarks === null ? '' : `, pass ${s.passMarks}`}
               </span>
             </Th>
           ))}
@@ -69,7 +70,8 @@ export default async function MarksPage({
               const value = shown(st.marks[s.subjectId]);
               const failed =
                 st.marks[s.subjectId]?.status === 'ABSENT' ||
-                (st.marks[s.subjectId]?.status === 'PRESENT' &&
+                (s.passMarks !== null &&
+                  st.marks[s.subjectId]?.status === 'PRESENT' &&
                   (st.marks[s.subjectId]?.marks ?? 0) < s.passMarks);
               return (
                 <Td key={s.subjectId} className="text-center">
@@ -84,8 +86,14 @@ export default async function MarksPage({
                         name={`m_${st.studentId}_${s.subjectId}`}
                         defaultValue={value}
                         inputMode="decimal"
-                        pattern="(\d+(\.\d{1,2})?|[Aa][Bb]?|[Ee][Xx])"
-                        title={`A number up to ${s.maxMarks}, AB (absent) or EX (exempt)`}
+                        pattern={
+                          grid.exam.negativeMarks
+                            ? '(-?\\d+(\\.\\d{1,2})?|[Aa][Bb]?|[Ee][Xx])'
+                            : '(\\d+(\\.\\d{1,2})?|[Aa][Bb]?|[Ee][Xx])'
+                        }
+                        title={`A number up to ${s.maxMarks}${
+                          grid.exam.negativeMarks ? ` (down to -${s.maxMarks})` : ''
+                        }, AB (absent) or EX (exempt)`}
                         aria-label={`${st.fullName}, ${s.name}`}
                         className="mx-auto w-20 text-center tabular-nums"
                         autoComplete="off"
@@ -112,7 +120,9 @@ export default async function MarksPage({
         title={`${grid.exam.name}: marks`}
         description={`${grid.section.label}. ${
           editable
-            ? 'Type a number, AB for absent or EX for exempt; empty a box to remove a mark.'
+            ? `Type a number${
+                grid.exam.negativeMarks ? ' (below zero allowed: negative marks)' : ''
+              }, AB for absent or EX for exempt; empty a box to remove a mark.`
             : grid.exam.status === 'LOCKED'
               ? 'The exam is locked: marks can only be read.'
               : 'You may read these marks.'

@@ -25,6 +25,8 @@ const RESULT = {
   PASS: { label: 'Pass', variant: 'success' },
   FAIL: { label: 'Fail', variant: 'destructive' },
   INCOMPLETE: { label: 'Incomplete', variant: 'outline' },
+  // No pass marks in the exam (backend ADR-0041): marks and ranks only.
+  COMPLETE: { label: 'Marks in', variant: 'default' },
 } as const;
 
 export default async function PortalExamPage({
@@ -105,7 +107,8 @@ export default async function PortalExamPage({
         <tbody>
           {(r.subjects ?? []).map((s) => {
             const low =
-              s.status === 'ABSENT' || (s.status === 'PRESENT' && (s.marks ?? 0) < s.passMarks);
+              s.passMarks !== null &&
+              (s.status === 'ABSENT' || (s.status === 'PRESENT' && (s.marks ?? 0) < s.passMarks));
             return (
               <tr key={s.code}>
                 <Td>{s.name}</Td>
@@ -121,7 +124,7 @@ export default async function PortalExamPage({
                         : s.marks}
                   <span className="text-xs text-muted-foreground">/{s.maxMarks}</span>
                 </Td>
-                <Td className="text-right tabular-nums">{s.passMarks}</Td>
+                <Td className="text-right tabular-nums">{s.passMarks ?? '—'}</Td>
                 <Td>{s.grade ?? '—'}</Td>
               </tr>
             );

@@ -7,7 +7,15 @@
  * The subjects offered are the exam's own (ticked) and the part's other subjects (unticked), as on
  * New exam; someone who may change exams but not create them sees only the exam's own subjects.
  */
-import { ActionForm, EmptyState, Field, Input, PageHeader, Select } from '@eduplatform/ui';
+import {
+  ActionForm,
+  Checkbox,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+} from '@eduplatform/ui';
 import { Lock } from 'lucide-react';
 import { api } from '../../../../../../lib/api';
 import { canAt, getMe } from '../../../../../../lib/me';
@@ -133,6 +141,14 @@ export default async function EditExamPage({ params }: { params: Promise<{ id: s
           <Field label="Ends on *" htmlFor="endsOn">
             <Input id="endsOn" name="endsOn" type="date" required defaultValue={exam.endsOn} />
           </Field>
+          <div className="sm:col-span-2">
+            <Checkbox
+              name="negativeMarks"
+              defaultChecked={exam.negativeMarks}
+              label="Negative marks"
+              description="Marks may go below zero, down to minus the maximum. Can't be switched off while a mark below zero is entered."
+            />
+          </div>
         </div>
 
         <div className="grid gap-2">
