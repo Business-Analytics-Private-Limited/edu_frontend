@@ -146,7 +146,8 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
                   )}
                 </span>
                 <span className="whitespace-nowrap tabular-nums">
-                  max {s.maxMarks} · pass {s.passMarks}
+                  max {s.maxMarks}
+                  {s.passMarks === null ? ' · no pass mark' : ` · pass ${s.passMarks}`}
                 </span>
               </div>
             ))}

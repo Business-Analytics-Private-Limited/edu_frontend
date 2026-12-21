@@ -1,4 +1,3 @@
-
 /**
  * Next.js settings for the web app.
  */

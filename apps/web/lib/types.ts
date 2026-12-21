@@ -962,7 +962,21 @@ export interface ExamType {
   isActive: boolean;
   sortOrder: number;
   examCount: number;
+  /** Marks may go below zero, e.g. JEE (backend ADR-0041). New exams copy it. */
+  negativeMarks: boolean;
+  /** The pattern: the subjects a new exam of this type starts with (ADR-0041). */
+  subjects: {
+    subjectId: string;
+    code: string;
+    name: string;
+    maxMarks: number;
+    /** null = no pass mark: marks and ranks only. */
+    passMarks: number | null;
+  }[];
 }
+
+/** PASS / FAIL by pass marks; COMPLETE = all marks in, but no subject has pass marks (ADR-0041). */
+export type ExamResult = 'PASS' | 'FAIL' | 'INCOMPLETE' | 'COMPLETE';
 
 export type ExamStatus = 'OPEN' | 'LOCKED';
 export type MarkStatus = 'PRESENT' | 'ABSENT' | 'EXEMPT';
@@ -978,6 +992,7 @@ export interface ExamListItem {
   startsOn: string;
   endsOn: string;
   status: ExamStatus;
+  negativeMarks: boolean;
   subjectCount: number;
   marksEntered: number;
 }
@@ -988,7 +1003,8 @@ export interface ExamSubjectInfo {
   code: string;
   name: string;
   maxMarks: number;
-  passMarks: number;
+  /** null = no pass mark (ADR-0041). */
+  passMarks: number | null;
   examDate: string | null;
   /** What the exam covers in this subject ("Ch 1-4, Trigonometry"). */
   portion: string | null;
@@ -1034,6 +1050,8 @@ export interface ExamDetail {
   startsOn: string;
   endsOn: string;
   status: ExamStatus;
+  /** Marks may go below zero (negative marking, ADR-0041). */
+  negativeMarks: boolean;
   /** The grades used: the exam's own (`own`) or the organization's default; null = no grades. */
   gradingScheme: { id: string; name: string; own: boolean } | null;
   subjects: ExamSubjectInfo[];
@@ -1058,7 +1076,7 @@ export interface MarkCell {
 }
 
 export interface MarksGrid {
-  exam: { id: string; name: string; status: ExamStatus };
+  exam: { id: string; name: string; status: ExamStatus; negativeMarks: boolean };
   section: { id: string; label: string; branchId: string };
   subjects: ExamSubjectInfo[];
   canEnter: boolean;
@@ -1104,7 +1122,7 @@ export interface MarksUpload {
 }
 
 export interface ExamResults {
-  exam: { id: string; name: string; status: ExamStatus };
+  exam: { id: string; name: string; status: ExamStatus; negativeMarks: boolean };
   gradingScheme: GradingScheme | null;
   subjects: ExamSubjectInfo[];
   sections: { id: string; label: string; branchId: string }[];
@@ -1113,6 +1131,8 @@ export interface ExamResults {
     passed: number;
     failed: number;
     incomplete: number;
+    /** All marks in, in an exam without pass marks (ADR-0041). */
+    complete: number;
     averagePercentage: number | null;
   };
   students: {
@@ -1127,13 +1147,15 @@ export interface ExamResults {
     total: number;
     maxTotal: number;
     percentage: number | null;
-    result: 'PASS' | 'FAIL' | 'INCOMPLETE';
+    result: ExamResult;
     /** subject id -> grade (ADR-0037); empty without a grading scheme. */
     subjectGrades: Record<string, string>;
     grade: string | null;
     gpa: number | null;
     sectionRank: number | null;
     examRank: number | null;
+    /** subject id -> rank in that subject over the whole exam (ADR-0041). */
+    subjectRanks: Record<string, number>;
   }[];
 }
 
@@ -1175,6 +1197,8 @@ export interface OverviewSummary {
   passed: number;
   failed: number;
   incomplete: number;
+  /** All marks in, in an exam without pass marks (ADR-0041). */
+  complete: number;
   passPercentage: number | null;
   averagePercentage: number | null;
   highestPercentage: number | null;
@@ -1219,6 +1243,7 @@ export interface YearOverviewRow {
   passed: number;
   failed: number;
   incomplete: number;
+  complete: number;
   passPercentage: number | null;
   averagePercentage: number | null;
 }
@@ -1231,7 +1256,7 @@ export interface PortalExamResult {
     code: string;
     name: string;
     maxMarks: number;
-    passMarks: number;
+    passMarks: number | null;
     status: MarkStatus | null;
     marks: number | null;
     grade: string | null;
@@ -1239,7 +1264,7 @@ export interface PortalExamResult {
   total: number;
   maxTotal: number;
   percentage: number | null;
-  result: 'PASS' | 'FAIL' | 'INCOMPLETE';
+  result: ExamResult;
   grade: string | null;
   gpa: number | null;
   sectionRank: number | null;

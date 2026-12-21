@@ -1,4 +1,3 @@
-
 /**
  * Next.js settings for the super admin console: never indexed by search engines, never shown
  * inside another site, no referrer sent.

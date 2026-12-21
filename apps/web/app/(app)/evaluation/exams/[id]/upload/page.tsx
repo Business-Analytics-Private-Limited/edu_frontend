@@ -6,6 +6,9 @@
  *      file may hold only some subjects' columns (one teacher, one subject).
  *   3. "Check the file" saves nothing; "Upload marks" saves the valid rows and opens the upload
  *      record (MKS-0001 …) with the rows left out and why.
+ * An intermediate college's own mark sheet also works as it is (backend ADR-0041): ADM_No,
+ * "Physics Marks", and its branch, section, out of, rank, total and percent columns (ignored:
+ * the API works them out). Marks below zero in an exam with negative marks.
  */
 import {
   ActionForm,
@@ -85,9 +88,16 @@ export default async function UploadMarksPage({ params }: { params: Promise<{ id
                 One column per subject: <code>{codes}</code>. A file may hold only some of them.
               </li>
               <li>
-                A number up to the subject&apos;s maximum, <code>AB</code> for absent,{' '}
-                <code>EX</code> for exempt. An empty box keeps the mark as it is; <code>-</code>{' '}
-                marks a subject the student&apos;s section doesn&apos;t have.
+                A number up to the subject&apos;s maximum
+                {exam.negativeMarks ? ' (below zero allowed: negative marks)' : ''}, <code>AB</code>{' '}
+                or <code>A</code> for absent, <code>EX</code> for exempt. An empty box keeps the
+                mark as it is; <code>-</code> marks a subject the student&apos;s section
+                doesn&apos;t have.
+              </li>
+              <li>
+                Your own mark sheet works too: <code>ADM_No</code> for the admission number, columns
+                like <code>Physics Marks</code>; branch, section, &quot;out of&quot;, rank, total
+                and percent columns are skipped, because ranks and totals are worked out here.
               </li>
               <li>
                 Rows with a problem are left out and listed with the reason; the others are saved.
