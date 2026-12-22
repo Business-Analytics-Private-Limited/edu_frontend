@@ -7,6 +7,7 @@ import { AppShell, Button, UserBadge, type NavSection } from '@eduplatform/ui';
 import {
   Blocks,
   Building2,
+  ClipboardCheck,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -24,6 +25,7 @@ const MENU: NavSection[] = [
       { href: '/', label: 'Dashboard', icon: <LayoutDashboard /> },
       { href: '/organizations', label: 'Organizations', icon: <Building2 /> },
       { href: '/modules', label: 'Modules', icon: <Blocks /> },
+      { href: '/attendance', label: 'Attendance overview', icon: <ClipboardCheck /> },
       { href: '/predefined-roles', label: 'Predefined roles', icon: <ShieldCheck /> },
       { href: '/audit', label: 'Audit log', icon: <ScrollText /> },
     ],

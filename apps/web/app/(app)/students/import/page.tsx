@@ -33,7 +33,7 @@ import { groupedColumns, importColumnsFor } from '../../../../lib/import-columns
 import { can, canAt, getMe } from '../../../../lib/me';
 import { branchesForWork } from '../../../../lib/places';
 import { pickerData } from '../../../../lib/structure';
-import type { AcademicYear, Branch, OwnOrganization } from '../../../../lib/types';
+import type { AcademicYear, Branch, OrganizationSettings } from '../../../../lib/types';
 import { startingYearId } from '../../../../lib/years';
 import { importStudents } from '../actions';
 import { NumberingForm } from '../numbering-form';
@@ -43,7 +43,7 @@ export default async function ImportStudentsPage() {
   const [allBranches, years, organization] = await Promise.all([
     can(me, 'platform.branch.view') ? api<Branch[]>('/branches') : [],
     can(me, 'academic.year.view') ? api<AcademicYear[]>('/academic-years') : [],
-    api<OwnOrganization>('/organization'),
+    api<OrganizationSettings>('/organization/settings'),
   ]);
   const branches = branchesForWork(me, allBranches, 'students.student.import');
   if (branches.length === 0 || !can(me, 'academic.structure.view')) {

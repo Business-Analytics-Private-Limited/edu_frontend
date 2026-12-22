@@ -1,11 +1,15 @@
 /**
  * /attendance?branchId=&date= : a branch's day at a glance. Every section with its number of
- * students, whether attendance is marked, and the counts; "Mark" / "Open" goes to the register.
- * Defaults: your first branch, today (in the organization's time zone).
+ * students, whether attendance is marked (in period mode: how many periods), and the counts;
+ * "Mark" / "Open" goes to the register. "Mark all present" marks the chosen unmarked sections
+ * in one go (backend ADR-0039). Defaults: your first branch, today (in the organization's time
+ * zone).
  */
 import {
+  ActionForm,
   Badge,
   Button,
+  Checkbox,
   EmptyState,
   Field,
   Input,
@@ -21,7 +25,8 @@ import Link from 'next/link';
 import { api } from '../../../lib/api';
 import { can, canAt, getMe } from '../../../lib/me';
 import type { Branch, DailySummary } from '../../../lib/types';
-import { shiftDay, STATUSES } from './labels';
+import { bulkMark } from './actions';
+import { MODE_LABEL, shiftDay, STATUSES } from './labels';
 import { branchName } from '../../../lib/places';
 
 export default async function AttendanceTodayPage({
@@ -63,12 +68,13 @@ export default async function AttendanceTodayPage({
   const link = (date: string) =>
     `/attendance?${new URLSearchParams({ branchId: branch.id, date })}`;
   const canMark = canAt(me, 'attendance.record.mark', { branchId: branch.id });
+  const unmarked = summary.sections.filter((row) => !row.marked && row.students > 0);
 
   return (
     <>
       <PageHeader
         title="Attendance"
-        description={`${branch.name} · ${summary.date === summary.today ? 'today' : summary.date}${summary.academicYear ? ` · ${summary.academicYear.name}` : ''}`}
+        description={`${branch.name} · ${summary.date === summary.today ? 'today' : summary.date}${summary.academicYear ? ` · ${summary.academicYear.name}` : ''} · marked ${MODE_LABEL[summary.markingMode].toLowerCase()}`}
       />
 
       <form className="mb-4 flex flex-wrap items-end gap-3">
@@ -142,7 +148,11 @@ export default async function AttendanceTodayPage({
               <Td className="font-medium">{row.section.name}</Td>
               <Td>{row.students}</Td>
               <Td>
-                {row.marked ? (
+                {summary.markingMode === 'PERIOD' && row.marked ? (
+                  <Badge variant={row.periodsMarked === summary.periods ? 'success' : 'warning'}>
+                    {row.periodsMarked} of {summary.periods} periods
+                  </Badge>
+                ) : row.marked ? (
                   <Badge variant="success">Marked</Badge>
                 ) : (
                   <Badge variant={summary.workingDay ? 'warning' : 'outline'}>Not marked</Badge>
@@ -171,6 +181,37 @@ export default async function AttendanceTodayPage({
           )}
         </tbody>
       </Table>
+
+      {canMark && summary.workingDay && unmarked.length > 0 && (
+        <div className="mt-6 max-w-xl rounded-lg border p-4">
+          <h2 className="mb-1 font-medium">Mark all present</h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            For sections where everyone came: marks every student Present
+            {summary.markingMode === 'PERIOD' ? ' for period 1' : ''}. Change single students
+            afterwards in the register.
+          </p>
+          <ActionForm
+            action={bulkMark}
+            submitLabel="Mark all present"
+            confirmMessage={`Mark every student of the chosen sections Present on ${summary.date}?`}
+          >
+            <input type="hidden" name="date" value={summary.date} />
+            <input type="hidden" name="status" value="PRESENT" />
+            {summary.markingMode === 'PERIOD' && <input type="hidden" name="period" value="1" />}
+            <div className="flex flex-col gap-2">
+              {unmarked.map((row) => (
+                <Checkbox
+                  key={row.section.id}
+                  name="classIds"
+                  value={row.section.id}
+                  label={`${row.section.name} (${row.students} students)`}
+                  defaultChecked
+                />
+              ))}
+            </div>
+          </ActionForm>
+        </div>
+      )}
     </>
   );
 }
