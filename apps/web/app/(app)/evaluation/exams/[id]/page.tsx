@@ -4,7 +4,7 @@
  * in. From here: enter a section's marks, upload a CSV of marks, see results, lock / unlock.
  * Upload records of this exam are listed at the bottom. Part 2 (ADR-0037): the chapters each
  * subject covers, the grades used (changeable), the overview and the report cards (one PDF for the
- * exam or per section). Edit (while open) changes the type, name, dates and subjects.
+ * exam or per section). ADR-0043: the exams it is made of, consolidated cards and remarks. Edit (while open) changes the type, name, dates and subjects.
  */
 import {
   ActionForm,
@@ -22,11 +22,12 @@ import {
   Td,
   Th,
 } from '@eduplatform/ui';
-import { BarChart3, FileText, Pencil, PieChart, Upload } from 'lucide-react';
+import { BarChart3, Files, FileText, Pencil, PieChart, Upload } from 'lucide-react';
 import Link from 'next/link';
+import { PdfPreviewButton } from '../../../../../components/pdf-preview-button';
 import { api } from '../../../../../lib/api';
 import { can, canAt, getMe } from '../../../../../lib/me';
-import type { ExamDetail, GradingScheme, MarksUpload } from '../../../../../lib/types';
+import type { ExamDetail, ExamPart, GradingScheme, MarksUpload } from '../../../../../lib/types';
 import { deleteExam, setExamLocked, setExamScheme } from '../../actions';
 
 export default async function ExamPage({ params }: { params: Promise<{ id: string }> }) {
@@ -43,6 +44,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   const marksIn = exam.sections.reduce((n, s) => n + s.marksEntered, 0);
   const marksExpected = exam.sections.reduce((n, s) => n + s.marksExpected, 0);
   const open = exam.status === 'OPEN';
+  const consolidated = exam.consolidatedExams.length > 0;
 
   return (
     <>
@@ -77,12 +79,22 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
               </Button>
             )}
             {canSeeMarks && (
-              <Button asChild variant="outline">
-                {/* One PDF, a page per student the user may see (route handler). */}
-                <a href={`/evaluation/exams/${id}/report-cards`}>
-                  <FileText /> Report cards
-                </a>
-              </Button>
+              // One PDF, a page per student the user may see (route handler).
+              <PdfPreviewButton
+                href={`/evaluation/exams/${id}/report-cards`}
+                title={`${exam.name}: report cards`}
+              >
+                <FileText /> Report cards
+              </PdfPreviewButton>
+            )}
+            {canSeeMarks && consolidated && (
+              <PdfPreviewButton
+                href={`/evaluation/exams/${id}/consolidated-report-cards`}
+                title={`${exam.name}: consolidated report cards`}
+                period
+              >
+                <Files /> Consolidated
+              </PdfPreviewButton>
             )}
             {open && canUpdate && (
               <Button asChild variant="outline">
@@ -122,11 +134,11 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
           <CardHeader>
             <CardTitle>Subjects</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2 text-sm">
+          <CardContent className="grid grid-cols-1 gap-2 text-sm">
             {exam.subjects.map((s) => (
               <div
                 key={s.subjectId}
-                className="flex items-baseline justify-between gap-3 border-b pb-2 last:border-0"
+                className="flex flex-wrap items-baseline justify-between gap-x-3 border-b pb-2 last:border-0"
               >
                 <span>
                   <span className="font-medium">{s.name}</span>
@@ -151,6 +163,22 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
                 </span>
               </div>
             ))}
+            {exam.internalExams.length > 0 && (
+              <div className="mt-2 border-t pt-3">
+                <p className="font-medium">Internal exams, added to these marks</p>
+                <PartList parts={exam.internalExams} />
+              </div>
+            )}
+            {consolidated && (
+              <div className="mt-2 border-t pt-3">
+                <p className="font-medium">Consolidated report card</p>
+                <PartList parts={exam.consolidatedExams} />
+                <p className="flex justify-between gap-3 text-xs">
+                  <span>This exam</span>
+                  <span className="tabular-nums">{exam.ownWeight} %</span>
+                </p>
+              </div>
+            )}
             <div className="mt-2 border-t pt-3">
               <p className="font-medium">Grades</p>
               <p className="text-xs text-muted-foreground">
@@ -234,11 +262,31 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
                       )}
                       {canAt(me, 'evaluation.marks.view', { branchId: s.branchId }) && (
                         <Button asChild variant="outline" size="sm">
-                          <a href={`/evaluation/exams/${id}/report-cards?sectionId=${s.id}`}>
-                            Report cards
-                          </a>
+                          <Link href={`/evaluation/exams/${id}/remarks?sectionId=${s.id}`}>
+                            Remarks
+                          </Link>
                         </Button>
                       )}
+                      {canAt(me, 'evaluation.marks.view', { branchId: s.branchId }) && (
+                        <PdfPreviewButton
+                          href={`/evaluation/exams/${id}/report-cards?sectionId=${s.id}`}
+                          title={`${exam.name}, ${s.label}: report cards`}
+                          size="sm"
+                        >
+                          Report cards
+                        </PdfPreviewButton>
+                      )}
+                      {consolidated &&
+                        canAt(me, 'evaluation.marks.view', { branchId: s.branchId }) && (
+                          <PdfPreviewButton
+                            href={`/evaluation/exams/${id}/consolidated-report-cards?sectionId=${s.id}`}
+                            title={`${exam.name}, ${s.label}: consolidated report cards`}
+                            size="sm"
+                            period
+                          >
+                            Consolidated
+                          </PdfPreviewButton>
+                        )}
                     </div>
                   </Td>
                 </tr>
@@ -290,5 +338,24 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
         </>
       )}
     </>
+  );
+}
+
+/** The exams this one is made of, with a link, their weight, and whether they are locked. */
+function PartList({ parts }: { parts: (ExamPart & { weight?: number })[] }) {
+  return (
+    <ul className="grid gap-1 py-1 text-xs">
+      {parts.map((p) => (
+        <li key={p.id} className="flex justify-between gap-3">
+          <span>
+            <Link href={`/evaluation/exams/${p.id}`} className="text-primary hover:underline">
+              {p.name}
+            </Link>
+            {p.status === 'OPEN' && <span className="text-muted-foreground"> (still open)</span>}
+          </span>
+          {p.weight !== undefined && <span className="tabular-nums">{p.weight} %</span>}
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -995,6 +995,24 @@ export interface ExamListItem {
   negativeMarks: boolean;
   subjectCount: number;
   marksEntered: number;
+  internalExams: ExamPart[];
+  consolidatedExams: WeightedExamPart[];
+  ownWeight: number | null;
+}
+
+/** An exam taken in by another one (ADR-0043). */
+export interface ExamPart {
+  id: string;
+  name: string;
+  examType: { name: string; code: string };
+  startsOn: string;
+  endsOn: string;
+  status: ExamStatus;
+}
+
+/** Counts with `weight` % in the consolidated report card. */
+export interface WeightedExamPart extends ExamPart {
+  weight: number;
 }
 
 export interface ExamSubjectInfo {
@@ -1068,11 +1086,35 @@ export interface ExamDetail {
     canEnter: boolean;
   }[];
   uploadCount: number;
+  /** Exams whose marks are added to this one's (ADR-0043). */
+  internalExams: ExamPart[];
+  /** The other exams of the consolidated report card; this exam takes `ownWeight` %. */
+  consolidatedExams: WeightedExamPart[];
+  ownWeight: number | null;
 }
 
 export interface MarkCell {
   status: MarkStatus;
   marks: number | null;
+  /** Results of an exam with internal exams: below the pass marks of one of the parts. */
+  failed?: boolean;
+}
+
+/** GET /exams/:id/remarks?sectionId= (ADR-0043). */
+export interface ExamRemarks {
+  exam: { id: string; name: string; status: ExamStatus };
+  section: { id: string; label: string; branchId: string };
+  canEnter: boolean;
+  students: {
+    studentId: string;
+    admissionNo: string;
+    fullName: string;
+    rollNo: string | null;
+    percentage: number | null;
+    grade: string | null;
+    result: ExamResult;
+    remark: string | null;
+  }[];
 }
 
 export interface MarksGrid {
@@ -1135,6 +1177,8 @@ export interface ExamResults {
     complete: number;
     averagePercentage: number | null;
   };
+  /** Over everyone in the exam (ADR-0042). */
+  classFigures: ClassFigures;
   students: {
     studentId: string;
     admissionNo: string;
@@ -1184,6 +1228,28 @@ export interface ReportCardSettings {
   footerNote: string | null;
   signatureLabels: string[];
   hasLogo: boolean;
+  /** "#rrggbb"; null = gray. */
+  primaryColor: string | null;
+  /** The logo, very pale, behind the text. */
+  watermark: boolean;
+  /** The reports this type of organization has. */
+  reports: Reports;
+}
+
+/** Which reports an organization has: its type decides (ADR-0043). */
+export interface Reports {
+  reportCard: boolean;
+  internalExams: boolean;
+  consolidated: boolean;
+  progressReport: boolean;
+}
+
+/** GET /report-card-settings/branches: the principal's signature and stamp of a branch. */
+export interface BranchImages {
+  branchId: string;
+  name: string;
+  hasSignature: boolean;
+  hasStamp: boolean;
 }
 
 /** GET /subjects/:id/chapters */
@@ -1250,7 +1316,15 @@ export interface YearOverviewRow {
 
 /** GET /portal/students/:id/exams/:examId (the list leaves out `subjects`). */
 export interface PortalExamResult {
-  exam: { id: string; name: string; examType: string; startsOn: string; endsOn: string };
+  exam: {
+    id: string;
+    name: string;
+    examType: string;
+    startsOn: string;
+    endsOn: string;
+    /** Has a consolidated report card (ADR-0043). */
+    consolidated?: boolean;
+  };
   section: string;
   subjects?: {
     code: string;
@@ -1260,6 +1334,7 @@ export interface PortalExamResult {
     status: MarkStatus | null;
     marks: number | null;
     grade: string | null;
+    failed?: boolean;
   }[];
   total: number;
   maxTotal: number;
@@ -1268,4 +1343,152 @@ export interface PortalExamResult {
   grade: string | null;
   gpa: number | null;
   sectionRank: number | null;
+}
+
+// --- Public exams and progress reports (backend ADR-0042) ----------------------------------------
+
+export type PublicExamStage = 'FIRST_YEAR' | 'FIRST_YEAR_BETTERMENT' | 'SECOND_YEAR' | 'ENTRANCE';
+
+export interface PublicExamPaper {
+  id: string;
+  code: string;
+  name: string;
+  maxMarks: number;
+}
+
+/** GET /public-exam-types: a board or entrance exam, e.g. Jr Inter IPE, with its papers. */
+export interface PublicExamType {
+  id: string;
+  name: string;
+  code: string;
+  stage: PublicExamStage;
+  isActive: boolean;
+  papers: PublicExamPaper[];
+  resultCount: number;
+}
+
+/** A student's official result in one public exam. */
+export interface PublicExamResult {
+  id: string;
+  type: { id: string; name: string; code: string; stage: PublicExamStage };
+  hallTicket: string | null;
+  applicationNo: string | null;
+  /** marks: null = absent. */
+  marks: (PublicExamPaper & { marks: number | null })[];
+  total: number | null;
+  maxTotal: number | null;
+  percentage: number | null;
+  grade: string | null;
+  result: string | null;
+  rank: number | null;
+  categoryRank: number | null;
+  category: string | null;
+  examMode: string | null;
+  note: string | null;
+}
+
+/** GET /public-exam-results: a result with its student and place. */
+export interface PublicExamResultRow extends PublicExamResult {
+  student: { id: string; fullName: string; admissionNo: string };
+  academicYear: string;
+  branch: { id: string; name: string };
+  section: string;
+  createdAt: string;
+}
+
+/** POST /public-exam-results/upload */
+export interface PublicResultsUpload {
+  totalRows: number;
+  readyRows: number;
+  excluded: { row: number; admissionNo: string | null; reasons: string[] }[];
+  papers: string[];
+  unknownColumns: string[];
+  saved: number;
+  replaced: number;
+}
+
+/** A student's marks in one exam, in the progress and marks reports. */
+export interface ExamOfStudent {
+  /** subject id -> mark */
+  marks: Record<string, MarkCell>;
+  /** subject id -> rank over the whole exam */
+  subjectRanks: Record<string, number>;
+  total: number;
+  maxTotal: number;
+  percentage: number | null;
+  result: ExamResult;
+  rank: number | null;
+  /** Wrote at least one paper. */
+  attended: boolean;
+}
+
+/** The class average total and the five best totals of an exam. */
+export interface ClassFigures {
+  students: number;
+  averageTotal: number | null;
+  topFive: number[];
+}
+
+/** GET /progress-reports/:studentId */
+export interface ProgressReport {
+  organizationName: string;
+  student: {
+    id: string;
+    fullName: string;
+    admissionNo: string;
+    section: string;
+    academicYear: string;
+    rollNo: string | null;
+    branch: string;
+    parentName: string | null;
+  };
+  period: { from: string | null; to: string | null };
+  examTypes: {
+    type: { id: string; name: string; code: string };
+    subjects: { subjectId: string; code: string; name: string }[];
+    exams: (ExamOfStudent & {
+      id: string;
+      name: string;
+      date: string;
+      /** The average % of the exams of this type up to this one. */
+      cpi: number | null;
+      classFigures: ClassFigures;
+    })[];
+    cpi: number | null;
+    averageRank: number | null;
+  }[];
+  publicExams: {
+    results: PublicExamResult[];
+    overall: { total: number; maxTotal: number; percentage: number } | null;
+  };
+  attendance: {
+    months: { month: string; marked: number; present: number; absent: number; late: number }[];
+    marked: number;
+    present: number;
+    absent: number;
+    /** Days present but late (counted in `present` too). */
+    late: number;
+    percentage: number | null;
+  } | null;
+}
+
+/** POST /marks-report: chosen students x every exam of some types between two days. */
+export interface MarksReport {
+  exams: {
+    id: string;
+    name: string;
+    date: string;
+    type: { id: string; name: string; code: string };
+    subjects: { subjectId: string; code: string; name: string; maxMarks: number }[];
+    classFigures: ClassFigures;
+  }[];
+  students: {
+    id: string;
+    admissionNo: string;
+    fullName: string;
+    attended: number;
+    absent: number;
+    /** exam id -> the student's marks; not there when absent for all of it or without marks */
+    results: Record<string, ExamOfStudent>;
+  }[];
 }

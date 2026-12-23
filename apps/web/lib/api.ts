@@ -120,14 +120,25 @@ export async function apiUpload<T = unknown>(
 
 /**
  * Passes a file download from the API through to the browser (route handlers), with the
- * user's token, which never reaches the browser.
+ * user's token, which never reaches the browser. With a `body` it is sent as a POST (the live
+ * preview of report cards).
  */
-export async function apiDownload(path: string): Promise<Response> {
+export async function apiDownload(path: string, body?: unknown): Promise<Response> {
   const token = await getToken();
   const response = await fetch(`${API_URL}${path}`, {
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(await visitor()) },
+    method: body === undefined ? 'GET' : 'POST',
+    headers: {
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(await visitor()),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
     cache: 'no-store',
   });
+  if (response.status === 400) {
+    // Something the user can change, e.g. a period without exams: say what.
+    return new Response(messageOf(await response.json().catch(() => ({}))), { status: 400 });
+  }
   if (!response.ok || !response.body) {
     return new Response(response.status === 404 ? 'File not found' : 'Not allowed', {
       status: response.status === 404 ? 404 : 403,
