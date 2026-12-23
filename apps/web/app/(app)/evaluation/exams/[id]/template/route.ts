@@ -6,17 +6,9 @@
  * A subject the student's section doesn't have is "-" (the upload leaves it as it is).
  */
 import { api } from '../../../../../../lib/api';
-import { csvLine } from '../../../../../../lib/csv';
-import type { ExamResults, MarkCell } from '../../../../../../lib/types';
-
-const shown = (cell: MarkCell | undefined) =>
-  !cell
-    ? ''
-    : cell.status === 'ABSENT'
-      ? 'AB'
-      : cell.status === 'EXEMPT'
-        ? 'EX'
-        : (cell.marks ?? '');
+import { csvLine, csvResponse } from '../../../../../../lib/csv';
+import { markText } from '../../../../../../lib/marks';
+import type { ExamResults } from '../../../../../../lib/types';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,18 +31,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         s.section.label,
         // "-" = not a subject of the student's section (left as it is on upload).
         ...results.subjects.map((sub) =>
-          s.subjectIds.includes(sub.subjectId) ? shown(s.marks[sub.subjectId]) : '-',
+          s.subjectIds.includes(sub.subjectId) ? markText(s.marks[sub.subjectId], '') : '-',
         ),
       ]),
     ),
   ];
-  const fileName = `${results.exam.name.replace(/[^A-Za-z0-9-]+/g, '-').toLowerCase()}-marks.csv`;
-  // A byte-order mark tells Excel the file is UTF-8.
-  return new Response(`${String.fromCharCode(0xfeff)}${lines.join('\r\n')}\r\n`, {
-    headers: {
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="${fileName}"`,
-      'Cache-Control': 'no-store',
-    },
-  });
+  return csvResponse(lines, `${results.exam.name}-marks`);
 }

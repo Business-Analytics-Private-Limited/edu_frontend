@@ -28,7 +28,7 @@ import {
   PageHeader,
   Select,
 } from '@eduplatform/ui';
-import { Pencil, Shuffle } from 'lucide-react';
+import { ChartLine, Pencil, Shuffle } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment } from 'react';
 import { SectionPicker } from '../../../../components/section-picker';
@@ -138,6 +138,14 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             <Badge variant={current ? 'success' : 'outline'}>
               {current ? 'Current' : `Outgoing · ${STUDENT_STATUSES[student.status]}`}
             </Badge>
+            {me.enabledModules.includes('evaluation') &&
+              canAt(me, 'evaluation.marks.view', place) && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/evaluation/progress-reports/${student.id}`}>
+                    <ChartLine /> Progress report
+                  </Link>
+                </Button>
+              )}
             {canAt(me, 'students.student.delete', place) && (
               <ActionForm
                 action={deleteStudent.bind(null, student.id)}

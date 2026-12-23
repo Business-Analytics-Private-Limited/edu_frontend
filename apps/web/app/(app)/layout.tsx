@@ -26,6 +26,7 @@ import {
   KeyRound,
   Layers,
   LayoutDashboard,
+  Landmark,
   LogOut,
   Network,
   PieChart,
@@ -36,6 +37,7 @@ import {
   UserCheck,
   UserPlus,
   Users,
+  TrendingUp,
 } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
@@ -175,6 +177,18 @@ const EVALUATION_MENU: (NavItem & { permission: string })[] = [
     label: 'Exams',
     icon: <FileSpreadsheet />,
     permission: 'evaluation.exam.view',
+  },
+  {
+    href: '/evaluation/public-exams',
+    label: 'Public exams',
+    icon: <Landmark />,
+    permission: 'evaluation.marks.view',
+  },
+  {
+    href: '/evaluation/progress-reports',
+    label: 'Progress reports',
+    icon: <TrendingUp />,
+    permission: 'evaluation.marks.view',
   },
   {
     href: '/evaluation/exam-types',
