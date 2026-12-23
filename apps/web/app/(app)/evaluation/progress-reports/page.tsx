@@ -3,9 +3,10 @@
  * card: every exam of each type with ranks and CPI, public exams, attendance; backend ADR-0042).
  * With a year, a branch and a section chosen, the whole section can be printed in one PDF.
  */
-import { Button, Field, Input, PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
+import { PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import { FileText } from 'lucide-react';
 import Link from 'next/link';
+import { PdfPreviewButton } from '../../../../components/pdf-preview-button';
 import {
   filterQuery,
   StudentFilters,
@@ -72,23 +73,15 @@ export default async function ProgressReportsPage({
       />
 
       {section && filters.academicYearId ? (
-        <form
-          action="/evaluation/progress-reports/section"
-          target="_blank"
-          className="mb-4 flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-4 shadow-sm"
-        >
-          <input type="hidden" name="sectionId" value={section.id} />
-          <input type="hidden" name="academicYearId" value={filters.academicYearId} />
-          <Field label="Exams from" htmlFor="from">
-            <Input id="from" name="from" type="date" className="w-full sm:w-44" />
-          </Field>
-          <Field label="to" htmlFor="to">
-            <Input id="to" name="to" type="date" className="w-full sm:w-44" />
-          </Field>
-          <Button type="submit" variant="outline">
+        <div className="mb-4">
+          <PdfPreviewButton
+            href={`/evaluation/progress-reports/section?sectionId=${section.id}&academicYearId=${filters.academicYearId}`}
+            title={`${section.name}: progress reports`}
+            period
+          >
             <FileText /> PDF of {section.name}
-          </Button>
-        </form>
+          </PdfPreviewButton>
+        </div>
       ) : (
         <p className="mb-4 text-sm text-muted-foreground">
           Choose a year, a branch and a section to print the whole section in one PDF.

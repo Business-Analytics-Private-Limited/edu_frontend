@@ -3,7 +3,8 @@
  * (backend ADR-0042). For each exam type every exam, oldest first, with marks, subject ranks,
  * total, %, total rank and the CPI (Cumulative Performance Index: the average % of the exams of
  * that type so far), beside the class average and the five best totals; then public exam results
- * with the overall percentage of both years, and attendance per month. "PDF" prints the same.
+ * with the overall percentage of both years, and attendance per month with late days. Charts show the exams of a
+ * type and the attendance over time. "PDF" shows the same to print.
  */
 import {
   Button,
@@ -23,6 +24,8 @@ import {
 } from '@eduplatform/ui';
 import { FileText, TrendingUp } from 'lucide-react';
 import Link from 'next/link';
+import { PdfPreviewButton } from '../../../../../components/pdf-preview-button';
+import { PercentChart } from '../../../../../components/percent-chart';
 import { api } from '../../../../../lib/api';
 import { can, getMe } from '../../../../../lib/me';
 import { markText } from '../../../../../lib/marks';
@@ -76,11 +79,14 @@ export default async function ProgressReportPage({
           .filter(Boolean)
           .join(' · ')}
         actions={
-          <Button asChild>
-            <a href={`/evaluation/progress-reports/${studentId}/pdf?${query}`} target="_blank">
-              <FileText /> PDF
-            </a>
-          </Button>
+          <PdfPreviewButton
+            href={`/evaluation/progress-reports/${studentId}/pdf?${query}`}
+            title={`${student.fullName}: progress report`}
+            period={{ from, to }}
+            variant="default"
+          >
+            <FileText /> PDF
+          </PdfPreviewButton>
         }
       />
       <form className="mb-6 grid gap-3 rounded-2xl border bg-card p-4 shadow-sm">
@@ -142,6 +148,18 @@ export default async function ProgressReportPage({
               {t.averageRank !== null && ` · average rank ${one(t.averageRank)}`}
             </p>
           </div>
+          {/* One exam is a point, not a line: the table says it better. */}
+          {t.exams.length > 1 && (
+            <div className="mb-3 rounded-2xl border bg-card p-3 shadow-sm">
+              <PercentChart
+                labels={t.exams.map((e) => e.name)}
+                series={[
+                  { name: 'Marks %', data: t.exams.map((e) => (e.attended ? e.percentage : null)) },
+                  { name: 'CPI', data: t.exams.map((e) => e.cpi) },
+                ]}
+              />
+            </div>
+          )}
           <Table>
             <TableHead>
               <tr>
@@ -263,6 +281,23 @@ export default async function ProgressReportPage({
           <h2 className="mb-2 text-lg font-semibold">
             Attendance{attendance.percentage !== null && `: ${attendance.percentage}%`}
           </h2>
+          {attendance.months.length > 1 && (
+            <div className="mb-3 rounded-2xl border bg-card p-3 shadow-sm">
+              <p className="px-2 text-sm font-medium">Days present, % per month</p>
+              <PercentChart
+                type="bar"
+                labels={attendance.months.map((m) => monthName(m.month))}
+                series={[
+                  {
+                    name: 'Present',
+                    data: attendance.months.map((m) =>
+                      m.marked ? Math.round((m.present / m.marked) * 1000) / 10 : null,
+                    ),
+                  },
+                ]}
+              />
+            </div>
+          )}
           <Table className="min-w-0">
             <TableHead>
               <tr>
@@ -270,6 +305,7 @@ export default async function ProgressReportPage({
                 <Th className="text-right">Days marked</Th>
                 <Th className="text-right">Present</Th>
                 <Th className="text-right">Absent</Th>
+                <Th className="text-right">Came late</Th>
               </tr>
             </TableHead>
             <tbody>
@@ -279,6 +315,7 @@ export default async function ProgressReportPage({
                   <Td className="text-right tabular-nums">{m.marked}</Td>
                   <Td className="text-right tabular-nums">{m.present}</Td>
                   <Td className="text-right tabular-nums">{m.absent}</Td>
+                  <Td className="text-right tabular-nums">{m.late}</Td>
                 </tr>
               ))}
               <tr className="font-medium">
@@ -286,6 +323,7 @@ export default async function ProgressReportPage({
                 <Td className="text-right tabular-nums">{attendance.marked}</Td>
                 <Td className="text-right tabular-nums">{attendance.present}</Td>
                 <Td className="text-right tabular-nums">{attendance.absent}</Td>
+                <Td className="text-right tabular-nums">{attendance.late}</Td>
               </tr>
             </tbody>
           </Table>

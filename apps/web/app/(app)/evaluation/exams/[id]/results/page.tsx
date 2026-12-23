@@ -27,11 +27,12 @@ import {
   Td,
   Th,
 } from '@eduplatform/ui';
-import { Download, FileText } from 'lucide-react';
+import { Download, Files, FileText } from 'lucide-react';
 import { AutoSubmitForm } from '../../../../../../components/auto-submit-form';
+import { PdfPreviewButton } from '../../../../../../components/pdf-preview-button';
 import { api } from '../../../../../../lib/api';
-import { markText } from '../../../../../../lib/marks';
-import type { ExamResults } from '../../../../../../lib/types';
+import { isLow, markText } from '../../../../../../lib/marks';
+import type { ExamDetail, ExamResults } from '../../../../../../lib/types';
 
 const RESULT = {
   PASS: { label: 'Pass', variant: 'success' },
@@ -50,7 +51,12 @@ export default async function ResultsPage({
 }) {
   const { id } = await params;
   const { sectionId, q } = await searchParams;
-  const all = await api<ExamResults>(`/exams/${id}/results`);
+  const [all, exam] = await Promise.all([
+    api<ExamResults>(`/exams/${id}/results`),
+    api<ExamDetail>(`/exams/${id}`),
+  ]);
+  const consolidated = exam.consolidatedExams.length > 0;
+  const inSection = sectionId ? `?sectionId=${sectionId}` : '';
   const results = sectionId
     ? await api<ExamResults>(`/exams/${id}/results?sectionId=${sectionId}`)
     : all;
@@ -72,23 +78,33 @@ export default async function ResultsPage({
         title={`${results.exam.name}: results`}
         description={`Ranks (total and per subject) are over everyone in the exam, so they are the same on every screen. Exempt subjects don't count.${
           graded ? ` Grades: ${results.gradingScheme?.name}.` : ''
+        }${
+          exam.internalExams.length > 0
+            ? ` The marks of ${exam.internalExams.map((e) => e.name).join(', ')} are added.`
+            : ''
         }`}
         actions={
           <>
             <Button asChild variant="outline">
-              <a
-                href={`/evaluation/exams/${id}/results/csv${sectionId ? `?sectionId=${sectionId}` : ''}`}
-              >
+              <a href={`/evaluation/exams/${id}/results/csv${inSection}`}>
                 <Download /> CSV
               </a>
             </Button>
-            <Button asChild variant="outline">
-              <a
-                href={`/evaluation/exams/${id}/report-cards${sectionId ? `?sectionId=${sectionId}` : ''}`}
+            <PdfPreviewButton
+              href={`/evaluation/exams/${id}/report-cards${inSection}`}
+              title={`${results.exam.name}: report cards`}
+            >
+              <FileText /> Report cards
+            </PdfPreviewButton>
+            {consolidated && (
+              <PdfPreviewButton
+                href={`/evaluation/exams/${id}/consolidated-report-cards${inSection}`}
+                title={`${results.exam.name}: consolidated report cards`}
+                period
               >
-                <FileText /> Report cards
-              </a>
-            </Button>
+                <Files /> Consolidated
+              </PdfPreviewButton>
+            )}
           </>
         }
       />
@@ -202,10 +218,7 @@ export default async function ResultsPage({
               <Td className="text-xs text-muted-foreground">{st.section.label}</Td>
               {results.subjects.map((sub) => {
                 const cell = st.marks[sub.subjectId];
-                const low =
-                  sub.passMarks !== null &&
-                  (cell?.status === 'ABSENT' ||
-                    (cell?.status === 'PRESENT' && (cell.marks ?? 0) < sub.passMarks));
+                const low = isLow(cell, sub.passMarks);
                 const subjectRank = st.subjectRanks[sub.subjectId];
                 return (
                   <Td
@@ -242,12 +255,25 @@ export default async function ResultsPage({
               </Td>
               <Td className="text-right tabular-nums">{st.sectionRank ?? '—'}</Td>
               <Td className="text-right">
-                <a
+                <PdfPreviewButton
                   href={`/evaluation/exams/${id}/report-cards/${st.studentId}`}
-                  className="whitespace-nowrap text-sm text-primary hover:underline"
+                  title={`${st.fullName}: report card`}
+                  variant="link"
+                  size="sm"
                 >
                   Report card
-                </a>
+                </PdfPreviewButton>
+                {consolidated && (
+                  <PdfPreviewButton
+                    href={`/evaluation/exams/${id}/consolidated-report-cards/${st.studentId}`}
+                    title={`${st.fullName}: consolidated report card`}
+                    variant="link"
+                    size="sm"
+                    period
+                  >
+                    Consolidated
+                  </PdfPreviewButton>
+                )}
               </Td>
             </tr>
           ))}

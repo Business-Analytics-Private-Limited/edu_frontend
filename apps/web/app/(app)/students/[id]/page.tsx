@@ -34,6 +34,7 @@ import { Fragment } from 'react';
 import { SectionPicker } from '../../../../components/section-picker';
 import { api } from '../../../../lib/api';
 import { can, canAt, getMe } from '../../../../lib/me';
+import { getReports } from '../../../../lib/reports';
 import { pickerData } from '../../../../lib/structure';
 import type {
   AcademicYear,
@@ -75,7 +76,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [me, student] = await Promise.all([getMe(), api<StudentProfile>(`/students/${id}`)]);
+  const [me, student, reports] = await Promise.all([
+    getMe(),
+    api<StudentProfile>(`/students/${id}`),
+    getReports(),
+  ]);
   const place = { branchId: student.branchId };
   const current = student.status === 'ACTIVE';
   const canEdit = canAt(me, 'students.student.update', place);
@@ -138,14 +143,13 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
             <Badge variant={current ? 'success' : 'outline'}>
               {current ? 'Current' : `Outgoing · ${STUDENT_STATUSES[student.status]}`}
             </Badge>
-            {me.enabledModules.includes('evaluation') &&
-              canAt(me, 'evaluation.marks.view', place) && (
-                <Button asChild variant="outline" size="sm">
-                  <Link href={`/evaluation/progress-reports/${student.id}`}>
-                    <ChartLine /> Progress report
-                  </Link>
-                </Button>
-              )}
+            {reports.progressReport && canAt(me, 'evaluation.marks.view', place) && (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/evaluation/progress-reports/${student.id}`}>
+                  <ChartLine /> Progress report
+                </Link>
+              </Button>
+            )}
             {canAt(me, 'students.student.delete', place) && (
               <ActionForm
                 action={deleteStudent.bind(null, student.id)}

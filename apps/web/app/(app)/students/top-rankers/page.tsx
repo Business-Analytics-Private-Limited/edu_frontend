@@ -30,6 +30,7 @@ import { StudentCards } from '../../../../components/student-cards';
 import { RowActions } from '../../../../components/student-row-actions';
 import { api } from '../../../../lib/api';
 import { can, canAt, getMe } from '../../../../lib/me';
+import { getReports } from '../../../../lib/reports';
 import type {
   AcademicYear,
   Branch,
@@ -65,12 +66,13 @@ export default async function TopRankersPage({ searchParams }: { searchParams: P
   if (level) query.set('learnerLevel', level);
 
   const me = await getMe();
+  const reports = await getReports();
   const withMarks =
     me.enabledModules.includes('evaluation') &&
     can(me, 'evaluation.marks.view') &&
     can(me, 'evaluation.exam.view');
   const canReport = (branchId: string) =>
-    withMarks && canAt(me, 'evaluation.marks.view', { branchId });
+    withMarks && reports.progressReport && canAt(me, 'evaluation.marks.view', { branchId });
   const [result, branches, years, structure, branchSections, examTypes] = await Promise.all([
     api<Page<StudentListItem>>(`/students?${query}`),
     can(me, 'platform.branch.view') ? api<Branch[]>('/branches') : [],

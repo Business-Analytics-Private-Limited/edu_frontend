@@ -1,13 +1,15 @@
 /**
  * /evaluation/new: create an exam (backend ADR-0035), in two steps.
- *   1. WHERE (a small GET form, so the page reloads with ?branchId=&classId=): one branch or
+ *   1. WHERE (a small GET form, so the page reloads with ?branchId=&classId=…): one branch or
  *      every branch, and the part of the structure it is for: a year (all its sections), a
  *      group, a stream, or one section.
- *   2. The exam: type, academic year, name (unique in the year), dates inside the year, and the
+ *   2. The exam: type, name (unique in the year), dates inside the year, and the
  *      subjects, each with maximum and pass marks, an optional date and an optional portion
  *      ("Ch 1-4") with the syllabus chapters it covers ticked (ADR-0037), and the grades to use
  *      (the default grading scheme unless another is chosen). The subjects offered are those attached to the chosen part (Academic →
  *      subjects of a class), ticked; the organization's other subjects are folded away below.
+ * The academic year is chosen in step 1, because the exams of that year can be made part of this
+ * one (exam-parts.tsx, ADR-0043).
  * Every active section under the chosen part takes part, and each section is expected to have
  * marks only in its own subjects.
  *
@@ -43,12 +45,18 @@ import type {
 } from '../../../../lib/types';
 import { startingYearId } from '../../../../lib/years';
 import { createExam } from '../actions';
+import { ExamParts } from '../exam-parts';
 import { SubjectTable } from '../subject-table';
 
 export default async function NewExamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ branchId?: string; classId?: string; examTypeId?: string }>;
+  searchParams: Promise<{
+    branchId?: string;
+    classId?: string;
+    examTypeId?: string;
+    academicYearId?: string;
+  }>;
 }) {
   const params = await searchParams;
   const me = await getMe();
@@ -88,6 +96,9 @@ export default async function NewExamPage({
 
   // The type chosen in step 1: step 2 starts with its usual subjects (its pattern).
   const type = activeTypes.find((t) => t.id === params.examTypeId) ?? activeTypes[0];
+  const yearId =
+    openYears.find((y) => y.id === params.academicYearId)?.id ?? startingYearId(openYears) ?? '';
+  const yearName = openYears.find((y) => y.id === yearId)?.name;
   const pattern = new Map(type.subjects.map((s) => [s.subjectId, s]));
   /** A subject row as the pattern says (ticked, maximum, pass marks), or as `ticked` says. */
   const fromPattern = (s: { id: string }, ticked: boolean) => {
@@ -138,12 +149,21 @@ export default async function NewExamPage({
           label="Exam type *"
           htmlFor="stepExamTypeId"
           hint="Its usual subjects are ticked below (Evaluation → Exam types → Subjects)"
-          className="sm:col-span-2"
         >
           <Select id="stepExamTypeId" name="examTypeId" defaultValue={type.id}>
             {activeTypes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name} ({t.code})
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Academic year *" htmlFor="academicYearId">
+          <Select id="academicYearId" name="academicYearId" defaultValue={yearId}>
+            {openYears.map((y) => (
+              <option key={y.id} value={y.id}>
+                {y.name}
+                {y.status === 'ACTIVE' ? ' · current' : ''}
               </option>
             ))}
           </Select>
@@ -198,12 +218,13 @@ export default async function NewExamPage({
         <ActionForm action={createExam} submitLabel="Create exam" className="max-w-4xl gap-6">
           <input type="hidden" name="branchId" value={examBranchId} />
           <input type="hidden" name="classId" value={options.appliesTo.classId} />
+          <input type="hidden" name="academicYearId" value={yearId} />
           <div>
             <h2 className="text-base font-semibold">2. The exam</h2>
             <p className="text-sm text-muted-foreground">
               For {options.appliesTo.label}
-              {branchName ? ` at ${branchName}` : ''}: {options.sections} active section(s) take
-              part.
+              {branchName ? ` at ${branchName}` : ''}, {yearName}: {options.sections} active
+              section(s) take part.
             </p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -220,26 +241,10 @@ export default async function NewExamPage({
                 ))}
               </Select>
             </Field>
-            <Field label="Academic year *" htmlFor="academicYearId">
-              <Select
-                id="academicYearId"
-                name="academicYearId"
-                required
-                defaultValue={startingYearId(openYears) ?? ''}
-              >
-                {openYears.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.name}
-                    {y.status === 'ACTIVE' ? ' · current' : ''}
-                  </option>
-                ))}
-              </Select>
-            </Field>
             <Field
               label="Grades"
               htmlFor="gradingSchemeId"
               hint="Evaluation → Grades. Can be changed later."
-              className="sm:col-span-2"
             >
               <Select id="gradingSchemeId" name="gradingSchemeId" defaultValue="">
                 <option value="">
@@ -349,6 +354,12 @@ export default async function NewExamPage({
                 />
               ))}
           </div>
+          <ExamParts
+            key={`${yearId} ${options.appliesTo.classId} ${examBranchId}`}
+            classId={options.appliesTo.classId}
+            branchId={examBranchId || undefined}
+            academicYearId={yearId}
+          />
         </ActionForm>
       )}
     </>

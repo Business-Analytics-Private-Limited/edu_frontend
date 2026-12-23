@@ -41,7 +41,10 @@ import {
 } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { PageLoading } from '../../components/page-loading';
 import { can, getMe } from '../../lib/me';
+import { getReports } from '../../lib/reports';
+import type { Reports } from '../../lib/types';
 
 /** Every menu item, and the permission needed to see it (none = everyone). */
 const MENU: (NavItem & { permission?: string })[] = [
@@ -171,7 +174,7 @@ const ATTENDANCE_MENU: (NavItem & { permission: string[] })[] = [
 ];
 
 /** The Evaluation menu: only when the organization has the Evaluation module (ADR-0035). */
-const EVALUATION_MENU: (NavItem & { permission: string })[] = [
+const EVALUATION_MENU: (NavItem & { permission: string; report?: keyof Reports })[] = [
   {
     href: '/evaluation',
     label: 'Exams',
@@ -189,6 +192,7 @@ const EVALUATION_MENU: (NavItem & { permission: string })[] = [
     label: 'Progress reports',
     icon: <TrendingUp />,
     permission: 'evaluation.marks.view',
+    report: 'progressReport', // not for every type of organization
   },
   {
     href: '/evaluation/exam-types',
@@ -256,6 +260,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (me.mustChangePassword) redirect('/change-password');
   // Parents and students have their own pages (app/portal).
   if (me.kind !== 'staff') redirect('/portal');
+  const reports = await getReports();
   const items = MENU.filter((item) => !item.permission || can(me, item.permission));
   const students = me.enabledModules.includes('students')
     ? STUDENTS_MENU.filter((item) => can(me, item.permission))
@@ -264,7 +269,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     ? ATTENDANCE_MENU.filter((item) => item.permission.some((p) => can(me, p)))
     : [];
   const evaluation = me.enabledModules.includes('evaluation')
-    ? EVALUATION_MENU.filter((item) => can(me, item.permission))
+    ? EVALUATION_MENU.filter(
+        (item) => can(me, item.permission) && (!item.report || reports[item.report]),
+      )
     : [];
   const academic = me.enabledModules.includes('academic')
     ? ACADEMIC_MENU.filter((item) => can(me, item.permission))
@@ -296,7 +303,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </>
       }
     >
-      {children}
+      <PageLoading>{children}</PageLoading>
     </AppShell>
   );
 }

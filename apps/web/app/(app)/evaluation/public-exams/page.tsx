@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { AutoSubmitForm } from '../../../../components/auto-submit-form';
 import { api } from '../../../../lib/api';
 import { can, canAt, getMe } from '../../../../lib/me';
+import { getReports } from '../../../../lib/reports';
 import type {
   AcademicYear,
   Branch,
@@ -46,6 +47,7 @@ export default async function PublicExamsPage({
 }) {
   const filters = await searchParams;
   const me = await getMe();
+  const reports = await getReports();
   const query = new URLSearchParams({ page: filters.page ?? '1', pageSize: '50' });
   for (const name of FILTERS) if (filters[name]) query.set(name, filters[name]);
   const [results, types, years, branches] = await Promise.all([
@@ -181,7 +183,11 @@ export default async function PublicExamsPage({
             <tr key={r.id}>
               <Td>
                 <Link
-                  href={`/evaluation/progress-reports/${r.student.id}`}
+                  href={
+                    reports.progressReport
+                      ? `/evaluation/progress-reports/${r.student.id}`
+                      : `/students/${r.student.id}`
+                  }
                   className="font-medium text-primary hover:underline"
                 >
                   {r.student.fullName}

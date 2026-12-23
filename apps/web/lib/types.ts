@@ -995,6 +995,24 @@ export interface ExamListItem {
   negativeMarks: boolean;
   subjectCount: number;
   marksEntered: number;
+  internalExams: ExamPart[];
+  consolidatedExams: WeightedExamPart[];
+  ownWeight: number | null;
+}
+
+/** An exam taken in by another one (ADR-0043). */
+export interface ExamPart {
+  id: string;
+  name: string;
+  examType: { name: string; code: string };
+  startsOn: string;
+  endsOn: string;
+  status: ExamStatus;
+}
+
+/** Counts with `weight` % in the consolidated report card. */
+export interface WeightedExamPart extends ExamPart {
+  weight: number;
 }
 
 export interface ExamSubjectInfo {
@@ -1068,11 +1086,35 @@ export interface ExamDetail {
     canEnter: boolean;
   }[];
   uploadCount: number;
+  /** Exams whose marks are added to this one's (ADR-0043). */
+  internalExams: ExamPart[];
+  /** The other exams of the consolidated report card; this exam takes `ownWeight` %. */
+  consolidatedExams: WeightedExamPart[];
+  ownWeight: number | null;
 }
 
 export interface MarkCell {
   status: MarkStatus;
   marks: number | null;
+  /** Results of an exam with internal exams: below the pass marks of one of the parts. */
+  failed?: boolean;
+}
+
+/** GET /exams/:id/remarks?sectionId= (ADR-0043). */
+export interface ExamRemarks {
+  exam: { id: string; name: string; status: ExamStatus };
+  section: { id: string; label: string; branchId: string };
+  canEnter: boolean;
+  students: {
+    studentId: string;
+    admissionNo: string;
+    fullName: string;
+    rollNo: string | null;
+    percentage: number | null;
+    grade: string | null;
+    result: ExamResult;
+    remark: string | null;
+  }[];
 }
 
 export interface MarksGrid {
@@ -1186,6 +1228,28 @@ export interface ReportCardSettings {
   footerNote: string | null;
   signatureLabels: string[];
   hasLogo: boolean;
+  /** "#rrggbb"; null = gray. */
+  primaryColor: string | null;
+  /** The logo, very pale, behind the text. */
+  watermark: boolean;
+  /** The reports this type of organization has. */
+  reports: Reports;
+}
+
+/** Which reports an organization has: its type decides (ADR-0043). */
+export interface Reports {
+  reportCard: boolean;
+  internalExams: boolean;
+  consolidated: boolean;
+  progressReport: boolean;
+}
+
+/** GET /report-card-settings/branches: the principal's signature and stamp of a branch. */
+export interface BranchImages {
+  branchId: string;
+  name: string;
+  hasSignature: boolean;
+  hasStamp: boolean;
 }
 
 /** GET /subjects/:id/chapters */
@@ -1252,7 +1316,15 @@ export interface YearOverviewRow {
 
 /** GET /portal/students/:id/exams/:examId (the list leaves out `subjects`). */
 export interface PortalExamResult {
-  exam: { id: string; name: string; examType: string; startsOn: string; endsOn: string };
+  exam: {
+    id: string;
+    name: string;
+    examType: string;
+    startsOn: string;
+    endsOn: string;
+    /** Has a consolidated report card (ADR-0043). */
+    consolidated?: boolean;
+  };
   section: string;
   subjects?: {
     code: string;
@@ -1262,6 +1334,7 @@ export interface PortalExamResult {
     status: MarkStatus | null;
     marks: number | null;
     grade: string | null;
+    failed?: boolean;
   }[];
   total: number;
   maxTotal: number;
@@ -1389,10 +1462,12 @@ export interface ProgressReport {
     overall: { total: number; maxTotal: number; percentage: number } | null;
   };
   attendance: {
-    months: { month: string; marked: number; present: number; absent: number }[];
+    months: { month: string; marked: number; present: number; absent: number; late: number }[];
     marked: number;
     present: number;
     absent: number;
+    /** Days present but late (counted in `present` too). */
+    late: number;
     percentage: number | null;
   } | null;
 }

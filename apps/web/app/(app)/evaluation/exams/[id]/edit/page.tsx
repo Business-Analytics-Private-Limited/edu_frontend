@@ -5,7 +5,7 @@
  * again for that. The API replaces the subject list: a subject with marks can't be unticked and its
  * maximum can't go below a mark already entered, and it says so when the form is saved.
  * The subjects offered are the exam's own (ticked) and the part's other subjects (unticked), as on
- * New exam; someone who may change exams but not create them sees only the exam's own subjects.
+ * New exam, and so are the exams it is made of (exam-parts.tsx); someone who may change exams but not create them sees only the exam's own subjects.
  */
 import {
   ActionForm,
@@ -21,6 +21,7 @@ import { api } from '../../../../../../lib/api';
 import { canAt, getMe } from '../../../../../../lib/me';
 import type { ExamDetail, ExamSubjectOptions, ExamType } from '../../../../../../lib/types';
 import { updateExam } from '../../../actions';
+import { ExamParts } from '../../../exam-parts';
 import { SubjectTable } from '../../../subject-table';
 
 export default async function EditExamPage({ params }: { params: Promise<{ id: string }> }) {
@@ -180,6 +181,12 @@ export default async function EditExamPage({ params }: { params: Promise<{ id: s
             </details>
           )}
         </div>
+        <ExamParts
+          classId={exam.appliesTo.classId}
+          branchId={exam.branch?.id}
+          academicYearId={exam.academicYear.id}
+          exam={exam}
+        />
       </ActionForm>
     </>
   );
