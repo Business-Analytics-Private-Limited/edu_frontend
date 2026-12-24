@@ -203,7 +203,13 @@ export async function setWorkingDay(
   const failed = await attempt(() =>
     api('/attendance/working-days', {
       method: 'PUT',
-      body: { branchId, date: text(form, 'date'), working, allowBiometric, note: text(form, 'note') },
+      body: {
+        branchId,
+        date: text(form, 'date'),
+        working,
+        allowBiometric,
+        note: text(form, 'note'),
+      },
     }),
   );
   if (failed) return failed;
@@ -477,7 +483,7 @@ export async function addDevice(_previous: FormState, form: FormData): Promise<F
   revalidatePath('/attendance/devices');
   return {
     success: isPull
-      ? `Added ${result.name} (${protocol} Pull). Click "Sync now" to fetch logs.`
+      ? `Added ${result.name} (${protocol} Pull). Its punches are read by themselves every few minutes.`
       : protocol === 'ICLOCK'
         ? `Added ${result.name}. Point the device's server address at this API; it is known by its serial number.`
         : `Added ${result.name}. Its key (shown only now, copy it into the device): ${result.deviceKey}`,
@@ -581,10 +587,7 @@ export async function getDeviceLogsVersion(branchId: string): Promise<{ version:
 }
 
 /** Fetches branch punch logs (today from cache/DB, or a past day from server archive). */
-export async function fetchBranchPunches(
-  branchId: string,
-  date?: string,
-): Promise<Punch[] | null> {
+export async function fetchBranchPunches(branchId: string, date?: string): Promise<Punch[] | null> {
   try {
     const qs = new URLSearchParams({ branchId });
     if (date) qs.set('date', date);
@@ -602,9 +605,7 @@ export async function fetchArchivedPunchDays(branchId: string): Promise<{
   today: string;
 } | null> {
   try {
-    return await api(
-      `/attendance/punches/archive-days?branchId=${encodeURIComponent(branchId)}`,
-    );
+    return await api(`/attendance/punches/archive-days?branchId=${encodeURIComponent(branchId)}`);
   } catch {
     return null;
   }

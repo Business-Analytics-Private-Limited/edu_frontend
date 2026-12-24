@@ -264,7 +264,7 @@ export default async function DevicesPage({
                 <Field
                   label="Pull API URL (for Pull devices)"
                   htmlFor="pullUrl"
-                  hint="e.g. http://13.204.136.10:81/iclock/WEBAPIService.asmx or REST URL"
+                  hint="The device's public address, e.g. https://logs.college.example/iclock/WEBAPIService.asmx"
                 >
                   <Input id="pullUrl" name="pullUrl" type="url" placeholder="https://..." />
                 </Field>
@@ -273,7 +273,12 @@ export default async function DevicesPage({
                     <Input id="apiUsername" name="apiUsername" placeholder="Optional" />
                   </Field>
                   <Field label="API password / token" htmlFor="apiPassword">
-                    <Input id="apiPassword" name="apiPassword" type="password" placeholder="Optional" />
+                    <Input
+                      id="apiPassword"
+                      name="apiPassword"
+                      type="password"
+                      placeholder="Optional"
+                    />
                   </Field>
                 </div>
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">

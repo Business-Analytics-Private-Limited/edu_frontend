@@ -128,7 +128,7 @@ export default async function AttendanceTodayPage({
         </p>
       )}
 
-      {canAt(me, 'attendance.record.mark', { branchId: branch.id }) && (
+      {canAt(me, 'attendance.calendar.update', { branchId: branch.id }) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
           <div className="text-xs text-muted-foreground">
             Sudden bandh or holiday with special classes? Keep Present marks and mark remaining
@@ -141,7 +141,15 @@ export default async function AttendanceTodayPage({
             submitVariant="outline"
             submitSize="sm"
             confirmMessage={`Mark all unmarked students on ${summary.date} as Holiday? Existing Present marks will be kept.`}
-          />
+          >
+            <Input
+              name="reason"
+              maxLength={200}
+              aria-label="Reason"
+              placeholder="Reason, e.g. City bandh"
+              className="w-full sm:w-56"
+            />
+          </ActionForm>
         </div>
       )}
 
