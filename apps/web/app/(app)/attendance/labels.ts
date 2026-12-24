@@ -3,6 +3,7 @@
  */
 import type {
   AlertChannel,
+  AttendanceSlotType,
   AttendanceSource,
   AttendanceStatus,
   LeaveStatus,
@@ -16,6 +17,16 @@ export const STATUSES: { value: AttendanceStatus; label: string; short: string }
   { value: 'LATE', label: 'Late', short: 'L' },
   { value: 'HALF_DAY', label: 'Half day', short: 'H' },
   { value: 'ON_LEAVE', label: 'On leave', short: 'Lv' },
+  { value: 'HOLIDAY', label: 'Holiday', short: 'Hd' },
+];
+
+export const SLOT_TYPES: { value: AttendanceSlotType; label: string }[] = [
+  { value: 'CLASS', label: 'Class' },
+  { value: 'LIBRARY', label: 'Library' },
+  { value: 'LAB', label: 'Lab' },
+  { value: 'BREAK', label: 'Break' },
+  { value: 'LUNCH', label: 'Lunch' },
+  { value: 'OTHER', label: 'Other' },
 ];
 
 export const STATUS_LABEL = Object.fromEntries(STATUSES.map((s) => [s.value, s.label])) as Record<
@@ -33,6 +44,7 @@ export const STATUS_VARIANT: Record<
   LATE: 'warning',
   HALF_DAY: 'warning',
   ON_LEAVE: 'outline',
+  HOLIDAY: 'outline',
 };
 
 export const SOURCE_LABEL: Record<AttendanceSource, string> = {

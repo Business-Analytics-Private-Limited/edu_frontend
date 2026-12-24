@@ -132,6 +132,24 @@ function readSubjects(form: FormData) {
   return { subjects };
 }
 
+/**
+ * The exams an exam takes in (exam-parts.tsx, backend ADR-0043): ticked internal exams, and ticked
+ * exams of the consolidated card with their weight. Only the parts the form showed are sent, so
+ * nothing is removed by a form without them.
+ */
+function readParts(form: FormData) {
+  const consolidatedExams = form
+    .getAll('consolidatedExam')
+    .map(String)
+    .map((examId) => ({ examId, weight: Number(text(form, `weight_${examId}`)) }));
+  return {
+    ...(form.has('showsInternal') && {
+      internalExamIds: form.getAll('internalExam').map(String),
+    }),
+    ...(form.has('showsConsolidated') && { consolidatedExams }),
+  };
+}
+
 /** The New exam form. */
 export async function createExam(_previous: FormState, form: FormData): Promise<FormState> {
   const { subjects, error } = readSubjects(form);
@@ -152,6 +170,7 @@ export async function createExam(_previous: FormState, form: FormData): Promise<
         gradingSchemeId: text(form, 'gradingSchemeId'),
         negativeMarks: form.get('negativeMarks') === 'on',
         subjects,
+        ...readParts(form),
       },
     });
   } catch (error) {
@@ -184,6 +203,7 @@ export async function updateExam(
         endsOn: text(form, 'endsOn'),
         negativeMarks: form.get('negativeMarks') === 'on',
         subjects,
+        ...readParts(form),
       },
     });
   } catch (error) {
@@ -262,6 +282,31 @@ export async function saveMarks(
   revalidatePath(`/evaluation/exams/${examId}`);
   return {
     success: `Saved ${result.saved} mark(s)${result.cleared ? `, cleared ${result.cleared}` : ''}`,
+  };
+}
+
+/** A section's remarks (backend ADR-0043): r_<studentId>; an emptied one is removed. */
+export async function saveRemarks(
+  examId: string,
+  sectionId: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const entries = [...form.entries()]
+    .filter(([name]) => name.startsWith('r_'))
+    .map(([name, remark]) => ({ studentId: name.slice(2), remark: String(remark).trim() }))
+    // Only what changed (o_ = the remark when the page opened).
+    .filter((e) => e.remark !== String(form.get(`o_${e.studentId}`) ?? ''));
+  if (entries.length === 0) return { success: 'Nothing changed' };
+  let result: { saved: number; removed: number };
+  try {
+    result = await api(`/exams/${examId}/remarks`, { method: 'PUT', body: { sectionId, entries } });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath(`/evaluation/exams/${examId}/remarks`);
+  return {
+    success: `Saved ${result.saved} remark(s)${result.removed ? `, removed ${result.removed}` : ''}`,
   };
 }
 
@@ -428,6 +473,8 @@ export async function saveReportCardSettings(
         headerLine: text(form, 'headerLine') ?? '',
         footerNote: text(form, 'footerNote') ?? '',
         signatureLabels: signatures,
+        primaryColor: text(form, 'primaryColor') ?? '',
+        watermark: form.get('watermark') === 'on',
       },
     });
   } catch (error) {
@@ -459,4 +506,37 @@ export async function removeLogo(): Promise<FormState> {
   }
   revalidatePath('/evaluation/report-cards');
   return { success: 'Logo removed' };
+}
+
+/** The principal's signature or the stamp of one branch (backend ADR-0043). */
+export async function uploadBranchImage(
+  branchId: string,
+  image: 'signature' | 'stamp',
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  const file = form.get('file');
+  if (!(file instanceof File) || file.size === 0) return { error: 'Choose a PNG or JPG file' };
+  const upload = new FormData();
+  upload.set('file', file);
+  try {
+    await apiUpload(`/report-card-settings/branches/${branchId}/${image}`, upload, 'PUT');
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath('/evaluation/report-cards');
+  return { success: `The ${image} is saved: it is printed on this branch's report cards` };
+}
+
+export async function removeBranchImage(
+  branchId: string,
+  image: 'signature' | 'stamp',
+): Promise<FormState> {
+  try {
+    await api(`/report-card-settings/branches/${branchId}/${image}`, { method: 'DELETE' });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath('/evaluation/report-cards');
+  return { success: `The ${image} is removed` };
 }

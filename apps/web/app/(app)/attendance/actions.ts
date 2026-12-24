@@ -9,11 +9,13 @@ import { api, errorMessage } from '../../../lib/api';
 import { parseCsv } from '../../../lib/csv';
 import { flash } from '../../../lib/flash';
 import type {
+  AttendanceDevice,
   AttendanceImportProblem,
   AttendanceImportResult,
   AttendanceStatus,
   FormState,
   Page,
+  Punch,
   StudentListItem,
 } from '../../../lib/types';
 
@@ -138,6 +140,13 @@ export async function saveAttendanceRules(
     lockDays: number('lockDays'),
     threshold: number('threshold'),
     mergeRule: pick('mergeRule'),
+    duplicateWindowMinutes: number('duplicateWindowMinutes'),
+    allowBiometricOnHoliday:
+      pick('allowBiometricOnHoliday') === null
+        ? null
+        : pick('allowBiometricOnHoliday') === undefined
+          ? undefined
+          : pick('allowBiometricOnHoliday') === 'true',
     timeZone: branchId ? undefined : optional(form, 'timeZone'),
   };
   if (branchId) {
@@ -166,6 +175,9 @@ export async function addPeriod(
         name: text(form, 'name'),
         startsAt: text(form, 'startsAt'),
         endsAt: text(form, 'endsAt'),
+        slotType: text(form, 'slotType') || 'CLASS',
+        trackBiometric: form.get('trackBiometric') === 'on',
+        graceMinutes: Number(text(form, 'graceMinutes') || 10),
       },
     }),
   );
@@ -187,16 +199,44 @@ export async function setWorkingDay(
   form: FormData,
 ): Promise<FormState> {
   const working = text(form, 'working') === 'yes';
+  const allowBiometric = !working && form.get('allowBiometric') === 'on';
   const failed = await attempt(() =>
     api('/attendance/working-days', {
       method: 'PUT',
-      body: { branchId, date: text(form, 'date'), working, note: text(form, 'note') },
+      body: {
+        branchId,
+        date: text(form, 'date'),
+        working,
+        allowBiometric,
+        note: text(form, 'note'),
+      },
     }),
   );
   if (failed) return failed;
   revalidatePath('/attendance/settings');
   return {
     success: `${text(form, 'date')} is now ${working ? 'an extra working day' : 'a day without attendance'}.`,
+  };
+}
+
+export async function markBandhDay(
+  branchId: string,
+  date: string,
+  _previous: FormState,
+  form: FormData,
+): Promise<FormState> {
+  let result: { markedHoliday: number };
+  try {
+    result = await api('/attendance/bandh', {
+      method: 'POST',
+      body: { branchId, date, reason: optional(form, 'reason') },
+    });
+  } catch (error) {
+    return { error: errorMessage(error) };
+  }
+  revalidatePath('/attendance');
+  return {
+    success: `Marked ${result.markedHoliday} unmarked student(s) as Holiday (existing Present marks kept).`,
   };
 }
 
@@ -414,6 +454,8 @@ export async function importAttendance(_previous: FormState, form: FormData): Pr
 
 /** Adds a device; the key is shown once, on the next page. */
 export async function addDevice(_previous: FormState, form: FormData): Promise<FormState> {
+  const protocol = text(form, 'protocol');
+  const isPull = protocol === 'SOAP_XML' || protocol === 'JSON_REST';
   let result: { id: string; deviceKey: string; name: string };
   try {
     result = await api('/attendance/devices', {
@@ -423,7 +465,16 @@ export async function addDevice(_previous: FormState, form: FormData): Promise<F
         name: text(form, 'name'),
         serialNo: text(form, 'serialNo'),
         kind: text(form, 'kind'),
-        protocol: text(form, 'protocol'),
+        protocol,
+        syncMode: isPull ? 'PULL' : 'PUSH',
+        ...(isPull
+          ? {
+              pullUrl: text(form, 'pullUrl') || undefined,
+              apiUsername: text(form, 'apiUsername') || undefined,
+              apiPassword: text(form, 'apiPassword') || undefined,
+              autoMapByAdmissionNo: form.get('autoMapByAdmissionNo') === 'on',
+            }
+          : {}),
       },
     });
   } catch (error) {
@@ -431,8 +482,9 @@ export async function addDevice(_previous: FormState, form: FormData): Promise<F
   }
   revalidatePath('/attendance/devices');
   return {
-    success:
-      text(form, 'protocol') === 'ICLOCK'
+    success: isPull
+      ? `Added ${result.name} (${protocol} Pull). Its punches are read by themselves every few minutes.`
+      : protocol === 'ICLOCK'
         ? `Added ${result.name}. Point the device's server address at this API; it is known by its serial number.`
         : `Added ${result.name}. Its key (shown only now, copy it into the device): ${result.deviceKey}`,
   };
@@ -521,4 +573,51 @@ export async function runAlerts(branchId: string | null): Promise<FormState> {
       ? `Sent ${result.alerts} new alert(s).`
       : 'No new alerts: everyone under the threshold already had one this month.',
   };
+}
+
+/** Lightweight cached version check (hits backend RAM cache, zero DB queries). */
+export async function getDeviceLogsVersion(branchId: string): Promise<{ version: number } | null> {
+  try {
+    return await api<{ version: number }>(
+      `/attendance/devices/logs-status?branchId=${encodeURIComponent(branchId)}`,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches branch punch logs (today from cache/DB, or a past day from server archive). */
+export async function fetchBranchPunches(branchId: string, date?: string): Promise<Punch[] | null> {
+  try {
+    const qs = new URLSearchParams({ branchId });
+    if (date) qs.set('date', date);
+    return await api<Punch[]>(`/attendance/punches?${qs}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Lists archived past dates, earliest `minDate`, and holiday-aware `lastWorkingDay`. */
+export async function fetchArchivedPunchDays(branchId: string): Promise<{
+  days: string[];
+  minDate: string;
+  lastWorkingDay: string;
+  today: string;
+} | null> {
+  try {
+    return await api(`/attendance/punches/archive-days?branchId=${encodeURIComponent(branchId)}`);
+  } catch {
+    return null;
+  }
+}
+
+/** Fetches the latest device list and online/offline status for a branch. */
+export async function fetchBranchDevices(branchId: string): Promise<AttendanceDevice[] | null> {
+  try {
+    return await api<AttendanceDevice[]>(
+      `/attendance/devices?branchId=${encodeURIComponent(branchId)}`,
+    );
+  } catch {
+    return null;
+  }
 }

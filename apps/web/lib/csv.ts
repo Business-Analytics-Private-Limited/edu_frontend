@@ -103,3 +103,16 @@ export function csvLine(values: (string | number | null | undefined)[]): string 
     })
     .join(',');
 }
+
+/** A CSV download (route handlers). */
+export function csvResponse(lines: string[], name: string): Response {
+  const fileName = `${name.replace(/[^A-Za-z0-9-]+/g, '-').toLowerCase()}.csv`;
+  // A byte-order mark tells Excel the file is UTF-8.
+  return new Response(`${String.fromCharCode(0xfeff)}${lines.join('\r\n')}\r\n`, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${fileName}"`,
+      'Cache-Control': 'no-store',
+    },
+  });
+}

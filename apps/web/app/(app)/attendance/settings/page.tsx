@@ -48,7 +48,15 @@ import {
   saveAttendanceRules,
   setWorkingDay,
 } from '../actions';
-import { CHANNEL_LABEL, MERGE_LABEL, MODE_LABEL, niceDay, shiftDay, WEEKDAYS } from '../labels';
+import {
+  CHANNEL_LABEL,
+  MERGE_LABEL,
+  MODE_LABEL,
+  niceDay,
+  shiftDay,
+  SLOT_TYPES,
+  WEEKDAYS,
+} from '../labels';
 
 export default async function AttendanceSettingsPage({
   searchParams,
@@ -252,6 +260,65 @@ function RulesCard({
               <option value="BIOMETRIC_WINS">{MERGE_LABEL.BIOMETRIC_WINS}</option>
             </Select>
           </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Duplicate punch window (mins)"
+              htmlFor="duplicateWindowMinutes"
+              hint="Punches closer than this count as one"
+            >
+              {branchId ? (
+                <Select
+                  id="duplicateWindowMinutes"
+                  name="duplicateWindowMinutes"
+                  defaultValue={inherit(own.duplicateWindowMinutes ?? null)}
+                  className="w-full"
+                >
+                  <option value="inherit">{same(`${eff.duplicateWindowMinutes ?? 5} min`)}</option>
+                  {[0, 1, 2, 5, 10, 15].map((n) => (
+                    <option key={n} value={n}>
+                      {n} min
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <Input
+                  id="duplicateWindowMinutes"
+                  name="duplicateWindowMinutes"
+                  type="number"
+                  min={0}
+                  max={60}
+                  defaultValue={eff.duplicateWindowMinutes ?? 5}
+                />
+              )}
+            </Field>
+            <Field
+              label="Biometric on holidays / bandh"
+              htmlFor="allowBiometricOnHoliday"
+              hint="Mark punched students Present & others Holiday"
+            >
+              <Select
+                id="allowBiometricOnHoliday"
+                name="allowBiometricOnHoliday"
+                defaultValue={
+                  branchId
+                    ? own.allowBiometricOnHoliday === null ||
+                      own.allowBiometricOnHoliday === undefined
+                      ? 'inherit'
+                      : String(own.allowBiometricOnHoliday)
+                    : String(Boolean(eff.allowBiometricOnHoliday))
+                }
+                className="w-full"
+              >
+                {branchId && (
+                  <option value="inherit">
+                    {same(eff.allowBiometricOnHoliday ? 'allowed' : 'ignored')}
+                  </option>
+                )}
+                <option value="false">Ignore holiday punches</option>
+                <option value="true">Allow (Present for punched, Holiday for rest)</option>
+              </Select>
+            </Field>
+          </div>
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-medium">Alerts go out</legend>
             {branchId && (
@@ -342,11 +409,21 @@ async function BranchSetup({
           <ul className="flex flex-col gap-1 text-sm">
             {periods.map((p) => (
               <li key={p.id} className="flex items-center justify-between gap-2">
-                <span>
+                <span className="flex flex-wrap items-center gap-1.5">
                   <span className="font-medium">{p.name}</span>{' '}
                   <span className="text-muted-foreground">
                     {p.startsAt}–{p.endsAt}
                   </span>
+                  {p.slotType && (
+                    <Badge variant="outline" className="text-[11px]">
+                      {SLOT_TYPES.find((s) => s.value === p.slotType)?.label ?? p.slotType}
+                    </Badge>
+                  )}
+                  {p.trackBiometric === false && (
+                    <Badge variant="outline" className="text-[11px]">
+                      No biometric
+                    </Badge>
+                  )}
                 </span>
                 {editable && (
                   <ActionForm
@@ -364,11 +441,11 @@ async function BranchSetup({
           {editable && (
             <ActionForm
               action={addPeriod.bind(null, branch.id)}
-              submitLabel="Add period"
+              submitLabel="Add period / break"
               submitVariant="outline"
               resetOnSuccess
             >
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="No." htmlFor="number">
                   <Input
                     id="number"
@@ -388,13 +465,38 @@ async function BranchSetup({
                     required
                   />
                 </Field>
+                <Field label="Type" htmlFor="slotType">
+                  <Select id="slotType" name="slotType" defaultValue="CLASS" className="w-full">
+                    {SLOT_TYPES.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
                 <Field label="Starts" htmlFor="startsAt">
                   <Input id="startsAt" name="startsAt" type="time" required />
                 </Field>
                 <Field label="Ends" htmlFor="endsAt">
                   <Input id="endsAt" name="endsAt" type="time" required />
                 </Field>
+                <Field label="Grace (min)" htmlFor="graceMinutes">
+                  <Input
+                    id="graceMinutes"
+                    name="graceMinutes"
+                    type="number"
+                    min={0}
+                    max={120}
+                    defaultValue={10}
+                  />
+                </Field>
               </div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" name="trackBiometric" defaultChecked />
+                Count biometric punches in this slot (uncheck for Break / Lunch)
+              </label>
             </ActionForm>
           )}
         </CardContent>
@@ -448,9 +550,13 @@ async function BranchSetup({
                   </Select>
                 </Field>
                 <Field label="Why" htmlFor="note">
-                  <Input id="note" name="note" required placeholder="e.g. Sports day" />
+                  <Input id="note" name="note" required placeholder="e.g. Sports day / Bandh" />
                 </Field>
               </div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                <input type="checkbox" name="allowBiometric" />
+                On off/bandh day, allow biometric punches (Present for punched, Holiday for rest)
+              </label>
             </ActionForm>
           )}
         </CardContent>

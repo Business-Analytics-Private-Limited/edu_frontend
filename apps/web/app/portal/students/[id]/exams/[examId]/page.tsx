@@ -5,7 +5,6 @@
  */
 import {
   Badge,
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -16,8 +15,10 @@ import {
   Td,
   Th,
 } from '@eduplatform/ui';
-import { FileText } from 'lucide-react';
+import { Files, FileText } from 'lucide-react';
+import { PdfPreviewButton } from '../../../../../../components/pdf-preview-button';
 import { api } from '../../../../../../lib/api';
+import { isLow } from '../../../../../../lib/marks';
 import { getMe } from '../../../../../../lib/me';
 import type { PortalExamResult } from '../../../../../../lib/types';
 
@@ -49,11 +50,22 @@ export default async function PortalExamPage({
             : `${r.exam.startsOn} to ${r.exam.endsOn}`
         }`}
         actions={
-          <Button asChild variant="outline">
-            <a href={`/portal/students/${id}/exams/${examId}/report-card`}>
+          <div className="flex flex-wrap gap-2">
+            <PdfPreviewButton
+              href={`/portal/students/${id}/exams/${examId}/report-card`}
+              title={`${r.exam.name}: report card`}
+            >
               <FileText /> Report card
-            </a>
-          </Button>
+            </PdfPreviewButton>
+            {r.exam.consolidated && (
+              <PdfPreviewButton
+                href={`/portal/students/${id}/exams/${examId}/consolidated-report-card`}
+                title={`${r.exam.name}: consolidated report card`}
+              >
+                <Files /> Consolidated
+              </PdfPreviewButton>
+            )}
+          </div>
         }
       />
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -106,9 +118,7 @@ export default async function PortalExamPage({
         </TableHead>
         <tbody>
           {(r.subjects ?? []).map((s) => {
-            const low =
-              s.passMarks !== null &&
-              (s.status === 'ABSENT' || (s.status === 'PRESENT' && (s.marks ?? 0) < s.passMarks));
+            const low = isLow(s, s.passMarks);
             return (
               <tr key={s.code}>
                 <Td>{s.name}</Td>

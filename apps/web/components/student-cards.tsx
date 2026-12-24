@@ -23,12 +23,15 @@ import { RowActions } from './student-row-actions';
 export function StudentCards({
   students,
   editable,
+  reportable,
   extra,
   empty = 'No students found.',
 }: {
   students: StudentListItem[];
   /** Ids of the students the user may edit (the pencil). */
   editable: Set<string>;
+  /** Ids of the students whose progress report the user may open. */
+  reportable?: Set<string>;
   /** Something more on each card, e.g. the learner level. */
   extra?: (student: StudentListItem) => ReactNode;
   empty?: string;
@@ -91,7 +94,11 @@ export function StudentCards({
               </p>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <div>{extra?.(s)}</div>
-                <RowActions id={s.id} canEdit={editable.has(s.id)} />
+                <RowActions
+                  id={s.id}
+                  canEdit={editable.has(s.id)}
+                  canReport={reportable?.has(s.id)}
+                />
               </div>
             </div>
           </li>

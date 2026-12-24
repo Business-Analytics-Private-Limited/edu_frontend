@@ -8,6 +8,8 @@
  * Intermediate exams (ADR-0041): each mark shows its rank in that subject over the whole exam;
  * a subject without pass marks is never failed, and a student with no such subject at all is
  * COMPLETE ("Marks in") instead of Pass; marks may be below zero (negative marking).
+ * The class average and the five best totals are over the whole exam (ADR-0042); "CSV" gives the
+ * shown section's results with "out of" and rank per subject.
  */
 import {
   Badge,
@@ -17,6 +19,7 @@ import {
   CardHeader,
   CardTitle,
   Field,
+  Input,
   PageHeader,
   Select,
   Table,
@@ -24,17 +27,12 @@ import {
   Td,
   Th,
 } from '@eduplatform/ui';
-import { FileText } from 'lucide-react';
+import { Download, Files, FileText } from 'lucide-react';
 import { AutoSubmitForm } from '../../../../../../components/auto-submit-form';
+import { PdfPreviewButton } from '../../../../../../components/pdf-preview-button';
 import { api } from '../../../../../../lib/api';
-import type { ExamResults, MarkCell } from '../../../../../../lib/types';
-
-function shown(cell: MarkCell | undefined): string {
-  if (!cell) return '—';
-  if (cell.status === 'ABSENT') return 'AB';
-  if (cell.status === 'EXEMPT') return 'EX';
-  return String(cell.marks);
-}
+import { isLow, markText } from '../../../../../../lib/marks';
+import type { ExamDetail, ExamResults } from '../../../../../../lib/types';
 
 const RESULT = {
   PASS: { label: 'Pass', variant: 'success' },
@@ -49,15 +47,25 @@ export default async function ResultsPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ sectionId?: string }>;
+  searchParams: Promise<{ sectionId?: string; q?: string }>;
 }) {
   const { id } = await params;
-  const { sectionId } = await searchParams;
-  const all = await api<ExamResults>(`/exams/${id}/results`);
+  const { sectionId, q } = await searchParams;
+  const [all, exam] = await Promise.all([
+    api<ExamResults>(`/exams/${id}/results`),
+    api<ExamDetail>(`/exams/${id}`),
+  ]);
+  const consolidated = exam.consolidatedExams.length > 0;
+  const inSection = sectionId ? `?sectionId=${sectionId}` : '';
   const results = sectionId
     ? await api<ExamResults>(`/exams/${id}/results?sectionId=${sectionId}`)
     : all;
   const s = results.summary;
+  const words = q?.trim().toLowerCase() ?? '';
+  const shownStudents = results.students.filter((st) =>
+    `${st.fullName} ${st.admissionNo}`.toLowerCase().includes(words),
+  );
+  const { averageTotal, topFive } = results.classFigures;
   const graded = results.gradingScheme !== null;
   const withGpa = results.students.some((st) => st.gpa !== null);
   // An exam without any pass marks (JEE, EAMCET, NEET): no Passed / Failed counts.
@@ -70,15 +78,34 @@ export default async function ResultsPage({
         title={`${results.exam.name}: results`}
         description={`Ranks (total and per subject) are over everyone in the exam, so they are the same on every screen. Exempt subjects don't count.${
           graded ? ` Grades: ${results.gradingScheme?.name}.` : ''
+        }${
+          exam.internalExams.length > 0
+            ? ` The marks of ${exam.internalExams.map((e) => e.name).join(', ')} are added.`
+            : ''
         }`}
         actions={
-          <Button asChild variant="outline">
-            <a
-              href={`/evaluation/exams/${id}/report-cards${sectionId ? `?sectionId=${sectionId}` : ''}`}
+          <>
+            <Button asChild variant="outline">
+              <a href={`/evaluation/exams/${id}/results/csv${inSection}`}>
+                <Download /> CSV
+              </a>
+            </Button>
+            <PdfPreviewButton
+              href={`/evaluation/exams/${id}/report-cards${inSection}`}
+              title={`${results.exam.name}: report cards`}
             >
               <FileText /> Report cards
-            </a>
-          </Button>
+            </PdfPreviewButton>
+            {consolidated && (
+              <PdfPreviewButton
+                href={`/evaluation/exams/${id}/consolidated-report-cards${inSection}`}
+                title={`${results.exam.name}: consolidated report cards`}
+                period
+              >
+                <Files /> Consolidated
+              </PdfPreviewButton>
+            )}
+          </>
         }
       />
       <AutoSubmitForm className="mb-6 flex flex-wrap items-end gap-3">
@@ -97,6 +124,18 @@ export default async function ResultsPage({
             ))}
           </Select>
         </Field>
+        <Field label="Search" htmlFor="q">
+          <Input
+            id="q"
+            name="q"
+            defaultValue={q}
+            placeholder="Name or admission no"
+            className="w-full sm:w-56"
+          />
+        </Field>
+        <Button type="submit" variant="outline">
+          Show
+        </Button>
       </AutoSubmitForm>
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
@@ -124,6 +163,15 @@ export default async function ResultsPage({
         ))}
       </div>
 
+      {averageTotal !== null && (
+        <p className="mb-4 text-sm">
+          <span className="text-muted-foreground">Whole exam: class average total</span>{' '}
+          <span className="font-medium tabular-nums">{averageTotal}</span>
+          <span className="text-muted-foreground"> · five best totals</span>{' '}
+          <span className="font-medium tabular-nums">{topFive.join(', ')}</span>
+        </p>
+      )}
+
       <Table>
         <TableHead>
           <tr>
@@ -148,7 +196,7 @@ export default async function ResultsPage({
           </tr>
         </TableHead>
         <tbody>
-          {results.students.length === 0 && (
+          {shownStudents.length === 0 && (
             <tr>
               <Td
                 colSpan={8 + results.subjects.length + (graded ? 1 : 0) + (withGpa ? 1 : 0)}
@@ -158,7 +206,7 @@ export default async function ResultsPage({
               </Td>
             </tr>
           )}
-          {results.students.map((st) => (
+          {shownStudents.map((st) => (
             <tr key={st.studentId}>
               <Td className="text-right font-semibold tabular-nums">{st.examRank ?? '—'}</Td>
               <Td>
@@ -170,10 +218,7 @@ export default async function ResultsPage({
               <Td className="text-xs text-muted-foreground">{st.section.label}</Td>
               {results.subjects.map((sub) => {
                 const cell = st.marks[sub.subjectId];
-                const low =
-                  sub.passMarks !== null &&
-                  (cell?.status === 'ABSENT' ||
-                    (cell?.status === 'PRESENT' && (cell.marks ?? 0) < sub.passMarks));
+                const low = isLow(cell, sub.passMarks);
                 const subjectRank = st.subjectRanks[sub.subjectId];
                 return (
                   <Td
@@ -183,7 +228,7 @@ export default async function ResultsPage({
                     {/* "n/a": not a subject of the student's section. */}
                     {st.subjectIds.includes(sub.subjectId) ? (
                       <>
-                        {shown(cell)}
+                        {markText(cell)}
                         {(st.subjectGrades[sub.subjectId] || subjectRank) && (
                           <span className="block whitespace-nowrap text-[11px] font-normal text-muted-foreground">
                             {[st.subjectGrades[sub.subjectId], subjectRank && `rank ${subjectRank}`]
@@ -210,12 +255,25 @@ export default async function ResultsPage({
               </Td>
               <Td className="text-right tabular-nums">{st.sectionRank ?? '—'}</Td>
               <Td className="text-right">
-                <a
+                <PdfPreviewButton
                   href={`/evaluation/exams/${id}/report-cards/${st.studentId}`}
-                  className="whitespace-nowrap text-sm text-primary hover:underline"
+                  title={`${st.fullName}: report card`}
+                  variant="link"
+                  size="sm"
                 >
                   Report card
-                </a>
+                </PdfPreviewButton>
+                {consolidated && (
+                  <PdfPreviewButton
+                    href={`/evaluation/exams/${id}/consolidated-report-cards/${st.studentId}`}
+                    title={`${st.fullName}: consolidated report card`}
+                    variant="link"
+                    size="sm"
+                    period
+                  >
+                    Consolidated
+                  </PdfPreviewButton>
+                )}
               </Td>
             </tr>
           ))}
