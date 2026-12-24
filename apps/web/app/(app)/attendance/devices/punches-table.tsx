@@ -97,9 +97,7 @@ export function PunchesTable({ punches, timeZone, branchName }: PunchesTableProp
               Load more
             </Button>
           ) : (
-            <p className="text-xs text-muted-foreground">
-              All {punches.length} punches loaded
-            </p>
+            <p className="text-xs text-muted-foreground">All {punches.length} punches loaded</p>
           )}
         </div>
       )}

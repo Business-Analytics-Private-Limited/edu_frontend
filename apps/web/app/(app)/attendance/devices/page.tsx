@@ -273,7 +273,12 @@ export default async function DevicesPage({
                     <Input id="apiUsername" name="apiUsername" placeholder="Optional" />
                   </Field>
                   <Field label="API password / token" htmlFor="apiPassword">
-                    <Input id="apiPassword" name="apiPassword" type="password" placeholder="Optional" />
+                    <Input
+                      id="apiPassword"
+                      name="apiPassword"
+                      type="password"
+                      placeholder="Optional"
+                    />
                   </Field>
                 </div>
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">

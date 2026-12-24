@@ -5,15 +5,7 @@
  * - Clicking a device card opens a centered preview modal with Today & Past days tabs,
  *   a date selector for archived past days, and a top-right Refresh button.
  */
-import {
-  Badge,
-  Button,
-  Input,
-  Table,
-  TableHead,
-  Td,
-  Th,
-} from '@eduplatform/ui';
+import { Badge, Button, Input, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import { ArrowUp, Loader2, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

@@ -273,9 +273,7 @@ function RulesCard({
                   defaultValue={inherit(own.duplicateWindowMinutes ?? null)}
                   className="w-full"
                 >
-                  <option value="inherit">
-                    {same(`${eff.duplicateWindowMinutes ?? 5} min`)}
-                  </option>
+                  <option value="inherit">{same(`${eff.duplicateWindowMinutes ?? 5} min`)}</option>
                   {[0, 1, 2, 5, 10, 15].map((n) => (
                     <option key={n} value={n}>
                       {n} min

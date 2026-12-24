@@ -645,7 +645,13 @@ export interface AttendanceSettings {
 /** GET /attendance/calendar */
 export interface AttendanceCalendar {
   days: { date: string; working: boolean; reason: string | null }[];
-  exceptions: { id: string; date: string; working: boolean; allowBiometric?: boolean; note: string }[];
+  exceptions: {
+    id: string;
+    date: string;
+    working: boolean;
+    allowBiometric?: boolean;
+    note: string;
+  }[];
 }
 
 /** GET /attendance/shifts */

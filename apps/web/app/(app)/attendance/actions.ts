@@ -203,7 +203,13 @@ export async function setWorkingDay(
   const failed = await attempt(() =>
     api('/attendance/working-days', {
       method: 'PUT',
-      body: { branchId, date: text(form, 'date'), working, allowBiometric, note: text(form, 'note') },
+      body: {
+        branchId,
+        date: text(form, 'date'),
+        working,
+        allowBiometric,
+        note: text(form, 'note'),
+      },
     }),
   );
   if (failed) return failed;
@@ -581,10 +587,7 @@ export async function getDeviceLogsVersion(branchId: string): Promise<{ version:
 }
 
 /** Fetches branch punch logs (today from cache/DB, or a past day from server archive). */
-export async function fetchBranchPunches(
-  branchId: string,
-  date?: string,
-): Promise<Punch[] | null> {
+export async function fetchBranchPunches(branchId: string, date?: string): Promise<Punch[] | null> {
   try {
     const qs = new URLSearchParams({ branchId });
     if (date) qs.set('date', date);
@@ -602,9 +605,7 @@ export async function fetchArchivedPunchDays(branchId: string): Promise<{
   today: string;
 } | null> {
   try {
-    return await api(
-      `/attendance/punches/archive-days?branchId=${encodeURIComponent(branchId)}`,
-    );
+    return await api(`/attendance/punches/archive-days?branchId=${encodeURIComponent(branchId)}`);
   } catch {
     return null;
   }
