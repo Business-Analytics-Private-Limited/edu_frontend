@@ -264,7 +264,7 @@ export default async function DevicesPage({
                 <Field
                   label="Pull API URL (for Pull devices)"
                   htmlFor="pullUrl"
-                  hint="e.g. http://13.204.136.10:81/iclock/WEBAPIService.asmx or REST URL"
+                  hint="The device's public address, e.g. https://logs.college.example/iclock/WEBAPIService.asmx"
                 >
                   <Input id="pullUrl" name="pullUrl" type="url" placeholder="https://..." />
                 </Field>
