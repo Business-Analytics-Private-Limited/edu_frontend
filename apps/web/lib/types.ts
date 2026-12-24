@@ -471,7 +471,8 @@ export interface PromotionRun {
 
 // --- Attendance module (backend ADR-0021, ADR-0039) ---------------------------------------------
 
-export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'ON_LEAVE';
+export type AttendanceStatus = 'PRESENT' | 'ABSENT' | 'LATE' | 'HALF_DAY' | 'ON_LEAVE' | 'HOLIDAY';
+export type AttendanceSlotType = 'CLASS' | 'LIBRARY' | 'LAB' | 'BREAK' | 'LUNCH' | 'OTHER';
 export type AttendanceCounts = Record<AttendanceStatus, number>;
 /** Where a mark came from: a person, a file, a device, approved leave. */
 export type AttendanceSource = 'MANUAL' | 'IMPORT' | 'BIOMETRIC' | 'LEAVE';
@@ -489,6 +490,9 @@ export interface AttendancePeriod {
   name: string;
   startsAt: string;
   endsAt: string;
+  slotType?: AttendanceSlotType;
+  trackBiometric?: boolean;
+  graceMinutes?: number;
 }
 
 /** GET /attendance/roster */
@@ -616,6 +620,8 @@ export interface AttendanceRules {
   threshold: number | null;
   alertChannels: AlertChannel[] | null;
   mergeRule: MergeRule | null;
+  duplicateWindowMinutes?: number | null;
+  allowBiometricOnHoliday?: boolean | null;
 }
 
 /** GET /attendance/settings?branchId= */
@@ -631,13 +637,15 @@ export interface AttendanceSettings {
     alertChannels: AlertChannel[];
     mergeRule: MergeRule;
     timeZone: string;
+    duplicateWindowMinutes?: number;
+    allowBiometricOnHoliday?: boolean;
   };
 }
 
 /** GET /attendance/calendar */
 export interface AttendanceCalendar {
   days: { date: string; working: boolean; reason: string | null }[];
-  exceptions: { id: string; date: string; working: boolean; note: string }[];
+  exceptions: { id: string; date: string; working: boolean; allowBiometric?: boolean; note: string }[];
 }
 
 /** GET /attendance/shifts */
@@ -771,10 +779,23 @@ export interface AttendanceDevice {
   name: string;
   serialNo: string;
   kind: 'FINGERPRINT' | 'FACE';
-  protocol: 'JSON' | 'ICLOCK';
+  syncMode?: 'PUSH' | 'PULL';
+  protocol: 'JSON' | 'ICLOCK' | 'SOAP_XML' | 'JSON_REST';
+  pullUrl?: string | null;
+  apiUsername?: string | null;
+  hasApiPassword?: boolean;
+  autoMapByAdmissionNo?: boolean;
   isActive: boolean;
   lastSeenAt: string | null;
   online: boolean;
+  lastPoll?: {
+    ok: boolean;
+    httpStatus: number;
+    durationMs: number;
+    message: string | null;
+    punchCount: number;
+    polledAt: string;
+  } | null;
 }
 
 /** GET /attendance/device-users */
