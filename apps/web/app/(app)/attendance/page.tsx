@@ -25,7 +25,7 @@ import Link from 'next/link';
 import { api } from '../../../lib/api';
 import { can, canAt, getMe } from '../../../lib/me';
 import type { Branch, DailySummary } from '../../../lib/types';
-import { bulkMark } from './actions';
+import { bulkMark, markBandhDay } from './actions';
 import { MODE_LABEL, shiftDay, STATUSES } from './labels';
 import { branchName } from '../../../lib/places';
 
@@ -126,6 +126,23 @@ export default async function AttendanceTodayPage({
         <p className="mb-4 rounded-md border bg-muted px-4 py-3 text-sm">
           Not a working day: {summary.reason}
         </p>
+      )}
+
+      {canAt(me, 'attendance.record.mark', { branchId: branch.id }) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+          <div className="text-xs text-muted-foreground">
+            Sudden bandh or holiday with special classes? Keep Present marks and mark remaining
+            unmarked students as <span className="font-medium text-foreground">Holiday</span> (not
+            Absent).
+          </div>
+          <ActionForm
+            action={markBandhDay.bind(null, branch.id, summary.date)}
+            submitLabel="Mark rest as Holiday / Bandh"
+            submitVariant="outline"
+            submitSize="sm"
+            confirmMessage={`Mark all unmarked students on ${summary.date} as Holiday? Existing Present marks will be kept.`}
+          />
+        </div>
       )}
 
       <Table>

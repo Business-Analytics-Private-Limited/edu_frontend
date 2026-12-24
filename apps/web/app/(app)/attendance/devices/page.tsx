@@ -36,7 +36,6 @@ import type {
   Branch,
   DeviceUser,
   OrganizationSettings,
-  Punch,
   StaffDay,
 } from '../../../../lib/types';
 import {
@@ -48,17 +47,12 @@ import {
   setDeviceActive,
 } from '../actions';
 import { clock, niceDay } from '../labels';
-
-const STATE_LABEL = {
-  PROCESSED: 'Counted',
-  UNMAPPED: 'Unknown user',
-  IGNORED: 'Not counted',
-} as const;
+import { DevicesAutoRefresh } from './auto-refresh';
 
 export default async function DevicesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ branchId?: string; state?: string }>;
+  searchParams: Promise<{ branchId?: string }>;
 }) {
   const params = await searchParams;
   const me = await getMe();
@@ -80,14 +74,16 @@ export default async function DevicesPage({
     );
   }
   const place = { branchId: branch.id };
-  const state = params.state === 'UNMAPPED' || params.state === 'IGNORED' ? params.state : '';
-  const [devices, users, punches, organization] = await Promise.all([
+  const [devices, users, organization, logsStatus] = await Promise.all([
     api<AttendanceDevice[]>(`/attendance/devices?branchId=${branch.id}`),
     api<DeviceUser[]>(`/attendance/device-users?branchId=${branch.id}`),
-    api<Punch[]>(
-      `/attendance/punches?${new URLSearchParams({ branchId: branch.id, ...(state ? { state } : {}) })}`,
-    ),
     api<OrganizationSettings>('/organization/settings'),
+    api<{ version: number; lastUpdatedAt?: string }>(
+      `/attendance/devices/logs-status?branchId=${branch.id}`,
+    ).catch(() => ({
+      version: 0,
+      lastUpdatedAt: undefined,
+    })),
   ]);
   const tz = organization.timeZone;
   const canUpdate = canAt(me, 'attendance.device.update', place);
@@ -105,6 +101,16 @@ export default async function DevicesPage({
       <PageHeader
         title="Biometric devices"
         description={`${branch.name} · fingerprint and face readers`}
+        actions={
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/attendance/device-logs?branchId=${branch.id}`}>View device logs</Link>
+          </Button>
+        }
+      />
+      <DevicesAutoRefresh
+        enabled={devices.some((d) => d.syncMode === 'PULL' && d.isActive)}
+        branchId={branch.id}
+        initialVersion={logsStatus.version}
       />
       {branches.length > 1 && (
         <form className="mb-4 flex flex-wrap items-end gap-3">
@@ -148,12 +154,28 @@ export default async function DevicesPage({
                 </div>
                 <div className="text-muted-foreground">
                   {d.kind === 'FACE' ? 'Face' : 'Fingerprint'} ·{' '}
-                  {d.protocol === 'ICLOCK' ? 'ZKTeco / eSSL (iclock)' : 'Device API with a key'} ·
-                  serial {d.serialNo}
+                  {d.protocol === 'ICLOCK'
+                    ? 'ZKTeco / eSSL (iclock push)'
+                    : d.protocol === 'SOAP_XML'
+                      ? 'SOAP / XML (Pull)'
+                      : d.protocol === 'JSON_REST'
+                        ? 'JSON / REST (Pull)'
+                        : 'Device API with a key (Push)'}{' '}
+                  · serial {d.serialNo}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   Last seen:{' '}
                   {d.lastSeenAt ? `${niceDay(d.lastSeenAt)} ${clock(d.lastSeenAt, tz)}` : 'never'}
+                  {d.lastPoll && (
+                    <>
+                      {' · '}
+                      <span className={d.lastPoll.ok ? 'text-emerald-700' : 'text-destructive'}>
+                        Poll {d.lastPoll.ok ? 'OK' : 'Failed'} ({d.lastPoll.punchCount} logs,{' '}
+                        {d.lastPoll.durationMs}ms)
+                      </span>
+                      {d.lastPoll.message ? ` — ${d.lastPoll.message}` : ''}
+                    </>
+                  )}
                 </div>
               </div>
               {canUpdate && (
@@ -200,7 +222,23 @@ export default async function DevicesPage({
             </CardHeader>
             <CardContent>
               <ActionForm action={addDevice} submitLabel="Add device" resetOnSuccess>
-                <input type="hidden" name="branchId" value={branch.id} />
+                <Field label="Branch" htmlFor="deviceBranchId">
+                  <Select
+                    id="deviceBranchId"
+                    name="branchId"
+                    defaultValue={branch.id}
+                    className="w-full"
+                    required
+                  >
+                    {branches
+                      .filter((b) => canAt(me, 'attendance.device.create', { branchId: b.id }))
+                      .map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {branchName(b)}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
                 <Field label="Name" htmlFor="name">
                   <Input id="name" name="name" required placeholder="e.g. Main gate" />
                 </Field>
@@ -216,11 +254,32 @@ export default async function DevicesPage({
                   </Field>
                   <Field label="Connects with" htmlFor="protocol">
                     <Select id="protocol" name="protocol" className="w-full">
-                      <option value="JSON">Device API (key)</option>
-                      <option value="ICLOCK">ZKTeco / eSSL</option>
+                      <option value="JSON">Device API (Push key)</option>
+                      <option value="ICLOCK">ZKTeco / eSSL (iclock Push)</option>
+                      <option value="SOAP_XML">eSSL / SmartOffice SOAP XML (Pull)</option>
+                      <option value="JSON_REST">REST JSON API (Pull)</option>
                     </Select>
                   </Field>
                 </div>
+                <Field
+                  label="Pull API URL (for Pull devices)"
+                  htmlFor="pullUrl"
+                  hint="e.g. http://13.204.136.10:81/iclock/WEBAPIService.asmx or REST URL"
+                >
+                  <Input id="pullUrl" name="pullUrl" type="url" placeholder="https://..." />
+                </Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="API username" htmlFor="apiUsername">
+                    <Input id="apiUsername" name="apiUsername" placeholder="Optional" />
+                  </Field>
+                  <Field label="API password / token" htmlFor="apiPassword">
+                    <Input id="apiPassword" name="apiPassword" type="password" placeholder="Optional" />
+                  </Field>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <input type="checkbox" name="autoMapByAdmissionNo" defaultChecked />
+                  Auto-map device user ID to student Admission No
+                </label>
               </ActionForm>
             </CardContent>
           </Card>
@@ -316,61 +375,6 @@ export default async function DevicesPage({
           </Card>
         )}
       </div>
-
-      <div className="mb-3 mt-8 flex flex-wrap items-center gap-3">
-        <h2 className="font-medium">Latest punches</h2>
-        {(['', 'UNMAPPED', 'IGNORED'] as const).map((s) => (
-          <Link
-            key={s}
-            href={`/attendance/devices?${new URLSearchParams({ branchId: branch.id, ...(s ? { state: s } : {}) })}`}
-            className={`rounded-md border px-2 py-1 text-xs ${state === s ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-accent'}`}
-          >
-            {s ? STATE_LABEL[s] : 'All'}
-          </Link>
-        ))}
-      </div>
-      <Table className="min-w-0">
-        <TableHead>
-          <tr>
-            <Th>Time</Th>
-            <Th>Device</Th>
-            <Th>User</Th>
-            <Th>Result</Th>
-          </tr>
-        </TableHead>
-        <tbody>
-          {punches.map((p) => (
-            <tr key={p.id}>
-              <Td>
-                {niceDay(p.punchedAt)} {clock(p.punchedAt, tz)}
-              </Td>
-              <Td>{p.deviceName}</Td>
-              <Td className="font-mono">{p.deviceUserId}</Td>
-              <Td>
-                <Badge
-                  variant={
-                    p.state === 'PROCESSED'
-                      ? 'success'
-                      : p.state === 'UNMAPPED'
-                        ? 'warning'
-                        : 'outline'
-                  }
-                >
-                  {STATE_LABEL[p.state]}
-                </Badge>
-                {p.note && <div className="text-xs text-muted-foreground">{p.note}</div>}
-              </Td>
-            </tr>
-          ))}
-          {punches.length === 0 && (
-            <tr>
-              <Td colSpan={4} className="py-6 text-center text-muted-foreground">
-                No punches.
-              </Td>
-            </tr>
-          )}
-        </tbody>
-      </Table>
     </>
   );
 }

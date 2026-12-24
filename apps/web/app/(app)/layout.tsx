@@ -160,6 +160,12 @@ const ATTENDANCE_MENU: (NavItem & { permission: string[] })[] = [
     permission: ['attendance.device.view'],
   },
   {
+    href: '/attendance/device-logs',
+    label: 'Device logs',
+    icon: <ClipboardList />,
+    permission: ['attendance.device.view'],
+  },
+  {
     href: '/attendance/alerts',
     label: 'Alerts',
     icon: <BellRing />,
