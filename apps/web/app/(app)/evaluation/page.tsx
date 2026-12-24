@@ -19,6 +19,7 @@ import { FileSpreadsheet, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { AutoSubmitForm } from '../../../components/auto-submit-form';
 import { api } from '../../../lib/api';
+import { getToday } from '../../../lib/organization';
 import { can, getMe } from '../../../lib/me';
 import type { AcademicYear, ExamListItem, ExamType } from '../../../lib/types';
 import { startingYearId } from '../../../lib/years';
@@ -34,7 +35,7 @@ export default async function ExamsPage({
     can(me, 'academic.year.view') ? api<AcademicYear[]>('/academic-years') : [],
     api<ExamType[]>('/exam-types'),
   ]);
-  const yearId = params.academicYearId ?? startingYearId(years) ?? '';
+  const yearId = params.academicYearId ?? startingYearId(years, await getToday()) ?? '';
   const query = new URLSearchParams();
   if (yearId) query.set('academicYearId', yearId);
   if (params.examTypeId) query.set('examTypeId', params.examTypeId);

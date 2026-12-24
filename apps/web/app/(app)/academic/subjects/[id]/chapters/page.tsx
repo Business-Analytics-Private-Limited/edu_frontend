@@ -46,7 +46,7 @@ export default async function ChaptersPage({ params }: { params: Promise<{ id: s
         description={`${subject.code} · the chapters in teaching order. A new exam ticks the chapters it covers.`}
       />
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <Table>
             <TableHead>
               <tr>

@@ -33,6 +33,8 @@ import Link from 'next/link';
 import { Fragment } from 'react';
 import { SectionPicker } from '../../../../components/section-picker';
 import { api } from '../../../../lib/api';
+import { niceDay, shiftDay } from '../../../../lib/dates';
+import { getTimeZone, getToday } from '../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../lib/me';
 import { getReports } from '../../../../lib/reports';
 import { pickerData } from '../../../../lib/structure';
@@ -71,15 +73,14 @@ import {
 } from '../labels';
 import { DocumentsCard } from './documents-card';
 
-const date = (value: string) => new Date(value).toLocaleDateString();
-const today = () => new Date().toISOString().slice(0, 10);
-
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [me, student, reports] = await Promise.all([
+  const [me, student, reports, timeZone, today] = await Promise.all([
     getMe(),
     api<StudentProfile>(`/students/${id}`),
     getReports(),
+    getTimeZone(),
+    getToday(),
   ]);
   const place = { branchId: student.branchId };
   const current = student.status === 'ACTIVE';
@@ -107,14 +108,14 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
     : [[], null];
   const ownSections = picker?.sections.filter((s) => s.branchId === student.branchId) ?? [];
   const openYears = years.filter((y) => y.status !== 'CLOSED');
+  const startYear = startingYearId(openYears, today);
 
   // Attendance of the last 30 days (Attendance module).
-  const until = today();
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const since = shiftDay(today, -30);
   const attendance =
     me.enabledModules.includes('attendance') && canAt(me, 'attendance.record.view', place)
       ? await api<StudentAttendance>(
-          `/students/${student.id}/attendance?${new URLSearchParams({ from: since, to: until })}`,
+          `/students/${student.id}/attendance?${new URLSearchParams({ from: since, to: today })}`,
         )
       : null;
 
@@ -169,7 +170,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
           <p>
             <span className="font-medium">Outgoing student</span> ·{' '}
             {STUDENT_STATUSES[student.status]}
-            {leaving ? ` on ${date(leaving.effectiveOn)}` : ''}
+            {leaving ? ` on ${niceDay(leaving.effectiveOn)}` : ''}
             {leaving?.destination ? ` · went to ${leaving.destination}` : ''}
             {leaving?.reason ? ` · ${leaving.reason}` : ''}
           </p>
@@ -189,7 +190,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                   name="effectiveOn"
                   type="date"
                   required
-                  defaultValue={today()}
+                  defaultValue={today}
                 />
               </Field>
               <Field label="Reason" htmlFor="readmitReason">
@@ -203,7 +204,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
       <div className="grid gap-6 lg:grid-cols-2">
         {/* --- Current placement -------------------------------------------------------------- */}
         {current && (
-          <Card className="lg:col-span-2">
+          <Card className="min-w-0 lg:col-span-2">
             <CardHeader>
               <CardTitle>Current section</CardTitle>
             </CardHeader>
@@ -214,7 +215,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                     <p className="font-medium">{placement.section}</p>
                     <p className="text-muted-foreground">
                       {placement.branch.name} · {placement.academicYear.name} · since{' '}
-                      {date(placement.enrolledOn)}
+                      {niceDay(placement.enrolledOn)}
                     </p>
                   </div>
                   {canEdit && (
@@ -266,7 +267,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                         name="classId"
                         required
                       />
-                      <ChangeFields />
+                      <ChangeFields today={today} />
                     </ActionForm>
                   </Drawer>
                   <p className="min-w-0 flex-1 text-xs text-muted-foreground">
@@ -286,9 +287,9 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                         id="academicYearId"
                         name="academicYearId"
                         required
-                        defaultValue={startingYearId(openYears) ?? ''}
+                        defaultValue={startYear ?? ''}
                       >
-                        {!startingYearId(openYears) && <option value="">Choose the year…</option>}
+                        {!startYear && <option value="">Choose the year…</option>}
                         {openYears.map((y) => (
                           <option key={y.id} value={y.id}>
                             {y.name}
@@ -344,7 +345,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               </p>
             )}
             <p className="text-xs text-muted-foreground">
-              Admitted on {date(student.admissionDate)}
+              Admitted on {niceDay(student.admissionDate)}
               {student.importedFrom && (
                 <>
                   {' '}
@@ -478,7 +479,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                       name="effectiveOn"
                       type="date"
                       required
-                      defaultValue={today()}
+                      defaultValue={today}
                     />
                   </Field>
                   <Field label="Went to (if known)" htmlFor="destination">
@@ -500,6 +501,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
 
       {documents && (
         <DocumentsCard
+          timeZone={timeZone}
           studentId={student.id}
           data={documents}
           types={documentTypes}
@@ -556,11 +558,11 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
 
 /** The date, reason and roll number of a section / branch change. */
 /** When, why and the new roll number, for a shuffle. */
-function ChangeFields() {
+function ChangeFields({ today }: { today: string }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <Field label="From *" htmlFor="changeOn" hint="First day in the new section">
-        <Input id="changeOn" name="effectiveOn" type="date" required defaultValue={today()} />
+        <Input id="changeOn" name="effectiveOn" type="date" required defaultValue={today} />
       </Field>
       <Field label="Roll no" htmlFor="changeRollNo" hint="In the new section (optional)">
         <Input id="changeRollNo" name="rollNo" maxLength={20} />
@@ -588,7 +590,7 @@ function Timeline({ student }: { student: StudentProfile }) {
         e.branch.name,
         e.academicYear.name,
         e.rollNo ? `roll ${e.rollNo}` : null,
-        e.endedOn ? `until ${date(e.endedOn)}` : null,
+        e.endedOn ? `until ${niceDay(e.endedOn)}` : null,
         e.reason,
       ]
         .filter(Boolean)
@@ -617,7 +619,7 @@ function Timeline({ student }: { student: StudentProfile }) {
             }`}
           />
           <p>
-            <span className="text-muted-foreground">{date(e.on)}</span>{' '}
+            <span className="text-muted-foreground">{niceDay(e.on)}</span>{' '}
             <span className="font-medium">{e.title}</span>
             {e.badge && (
               <Badge variant={e.current ? 'success' : 'outline'} className="ml-2">
@@ -724,7 +726,7 @@ function profileGroups(student: StudentProfile): [string, [string, string | null
     [
       'Student',
       [
-        ['Date of birth', date(student.dateOfBirth)],
+        ['Date of birth', niceDay(student.dateOfBirth)],
         ['Gender', GENDERS[student.gender]],
         ['Blood group', student.bloodGroup],
       ],

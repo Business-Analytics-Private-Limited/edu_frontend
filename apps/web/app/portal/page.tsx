@@ -14,6 +14,7 @@ import {
 import { Users } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../lib/api';
+import { todayIn } from '../../lib/dates';
 import { getMe } from '../../lib/me';
 import type { PortalAttendance, PortalMe } from '../../lib/types';
 
@@ -21,7 +22,8 @@ export default async function PortalHomePage() {
   // Portal switched off: the layout explains it; don't call the API (it would answer 403).
   if (!(await getMe()).enabledModules.includes('portal')) return null;
   const me = await api<PortalMe>('/portal/me');
-  const to = new Date().toISOString().slice(0, 10);
+  // Every student of a login belongs to one organization, so one time zone.
+  const to = todayIn(me.students[0]?.organization.timeZone ?? 'Asia/Kolkata');
   const from = `${to.slice(0, 8)}01`;
   const attendance = me.attendance
     ? await Promise.all(

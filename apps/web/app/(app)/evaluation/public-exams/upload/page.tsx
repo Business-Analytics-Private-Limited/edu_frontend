@@ -18,6 +18,7 @@ import {
 import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../../lib/api';
+import { getToday } from '../../../../../lib/organization';
 import { can, getMe } from '../../../../../lib/me';
 import type { AcademicYear, PublicExamType } from '../../../../../lib/types';
 import { startingYearId } from '../../../../../lib/years';
@@ -89,7 +90,7 @@ export default async function UploadPublicResultsPage() {
                       id="academicYearId"
                       name="academicYearId"
                       required
-                      defaultValue={startingYearId(years) ?? ''}
+                      defaultValue={startingYearId(years, await getToday()) ?? ''}
                     >
                       <option value="">Choose the year…</option>
                       {years.map((y) => (
@@ -107,7 +108,7 @@ export default async function UploadPublicResultsPage() {
             )}
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle>How to fill it in</CardTitle>
           </CardHeader>

@@ -44,6 +44,7 @@ export {
   type ResetPasswordButtonProps,
   type ResetPasswordResult,
 } from './components/reset-password-button';
+export { PageError, PageNotFound } from './components/page-problem';
 export { Table, TableHead, Td, Th } from './components/table';
 
 // Page frame

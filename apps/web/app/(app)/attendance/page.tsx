@@ -23,10 +23,12 @@ import {
 import { ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
+import { getToday } from '../../../lib/organization';
 import { can, canAt, getMe } from '../../../lib/me';
 import type { Branch, DailySummary } from '../../../lib/types';
 import { bulkMark, markBandhDay } from './actions';
-import { MODE_LABEL, shiftDay, STATUSES } from './labels';
+import { MODE_LABEL, STATUSES } from './labels';
+import { shiftDay } from '../../../lib/dates';
 import { branchName } from '../../../lib/places';
 
 export default async function AttendanceTodayPage({
@@ -55,16 +57,10 @@ export default async function AttendanceTodayPage({
     );
   }
 
-  // Without a date: ask the API for today's (it knows the organization's time zone).
-  const first = await api<DailySummary>(
-    `/attendance/daily-summary?${new URLSearchParams({ branchId: branch.id, date: params.date ?? new Date().toISOString().slice(0, 10) })}`,
+  const date = params.date ?? (await getToday());
+  const summary = await api<DailySummary>(
+    `/attendance/daily-summary?${new URLSearchParams({ branchId: branch.id, date })}`,
   );
-  const summary =
-    params.date || first.date === first.today
-      ? first
-      : await api<DailySummary>(
-          `/attendance/daily-summary?${new URLSearchParams({ branchId: branch.id, date: first.today })}`,
-        );
   const link = (date: string) =>
     `/attendance?${new URLSearchParams({ branchId: branch.id, date })}`;
   const canMark = canAt(me, 'attendance.record.mark', { branchId: branch.id });

@@ -23,6 +23,7 @@ import {
   Th,
 } from '@eduplatform/ui';
 import { api } from '../../../../lib/api';
+import { niceDay } from '../../../../lib/dates';
 import { can, canAt, getMe } from '../../../../lib/me';
 import type { Branch, Calendar } from '../../../../lib/types';
 import { createHoliday, deleteHoliday, setWeeklyOff } from '../actions';
@@ -85,7 +86,7 @@ export default async function CalendarPage() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <h2 className="mb-3 text-lg font-semibold">Holidays</h2>
           <Table>
             <TableHead>
@@ -98,8 +99,8 @@ export default async function CalendarPage() {
             </TableHead>
             <tbody>
               {calendar.holidays.map((h) => {
-                const from = new Date(h.startsOn).toLocaleDateString();
-                const to = new Date(h.endsOn).toLocaleDateString();
+                const from = niceDay(h.startsOn);
+                const to = niceDay(h.endsOn);
                 const where = h.branch ? h.branch.name : 'Every branch';
                 return (
                   <tr key={h.id}>

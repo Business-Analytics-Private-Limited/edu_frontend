@@ -28,11 +28,12 @@ import {
 import { Upload } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { getTimeZone } from '../../../../lib/organization';
 import { can, getMe } from '../../../../lib/me';
 import { branchesForWork, branchName } from '../../../../lib/places';
 import type { AttendanceImportRun, Branch } from '../../../../lib/types';
 import { importAttendance } from '../actions';
-import { niceDay } from '../labels';
+import { dayOf } from '../../../../lib/dates';
 
 const COLUMNS = [
   ['admissionNo', 'The student’s admission number', 'SV001'],
@@ -44,6 +45,7 @@ const COLUMNS = [
 
 export default async function ImportAttendancePage() {
   const me = await getMe();
+  const timeZone = await getTimeZone();
   const allBranches = can(me, 'platform.branch.view') ? await api<Branch[]>('/branches') : [];
   const branches = branchesForWork(me, allBranches, 'attendance.record.import');
   if (branches.length === 0) {
@@ -167,7 +169,7 @@ export default async function ImportAttendancePage() {
               </Td>
               <Td>
                 {r.createdByName}
-                <div className="text-xs text-muted-foreground">{niceDay(r.createdAt)}</div>
+                <div className="text-xs text-muted-foreground">{dayOf(r.createdAt, timeZone)}</div>
               </Td>
             </tr>
           ))}

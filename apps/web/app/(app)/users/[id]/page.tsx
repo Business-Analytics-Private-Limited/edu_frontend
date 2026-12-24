@@ -24,6 +24,8 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { dayAndTime } from '../../../../lib/dates';
+import { getTimeZone } from '../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../lib/me';
 import type { Branch, Role, User } from '../../../../lib/types';
 import { addRole, removeRole, renameUser, resetPassword, setUserStatus } from '../actions';
@@ -32,6 +34,7 @@ import { PlaceSelect, placeLabel, RoleSelect } from '../place';
 export default async function UserPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [me, user] = await Promise.all([getMe(), api<User>(`/users/${id}`)]);
+  const timeZone = await getTimeZone();
   const canUpdate = can(me, 'access.user.update');
   const [roles, branches] = canUpdate
     ? await Promise.all([
@@ -135,7 +138,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
               </p>
             )}
             <p className="mt-4 text-xs text-muted-foreground">
-              Last login: {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'never'}
+              Last login: {user.lastLoginAt ? dayAndTime(user.lastLoginAt, timeZone) : 'never'}
             </p>
           </CardContent>
         </Card>

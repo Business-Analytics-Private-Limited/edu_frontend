@@ -24,6 +24,7 @@ import {
   Th,
 } from '@eduplatform/ui';
 import { api } from '../../../../lib/api';
+import { dayAndTime, dayOf } from '../../../../lib/dates';
 import { ORGANIZATION_TYPES, type OrganizationDetail } from '../../../../lib/types';
 import {
   addBranch,
@@ -75,7 +76,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
               <dt className="text-muted-foreground">Users</dt>
               <dd>{org._count.users}</dd>
               <dt className="text-muted-foreground">Created</dt>
-              <dd>{new Date(org.createdAt).toLocaleDateString()}</dd>
+              <dd>{dayOf(org.createdAt)}</dd>
             </dl>
           </CardContent>
         </Card>
@@ -252,7 +253,7 @@ export default async function OrganizationPage({ params }: { params: Promise<{ i
                 </Badge>
               </Td>
               <Td className="text-muted-foreground">
-                {admin.lastLoginAt ? new Date(admin.lastLoginAt).toLocaleString() : 'Never'}
+                {admin.lastLoginAt ? dayAndTime(admin.lastLoginAt) : 'Never'}
               </Td>
               <Td className="text-right">
                 <ResetPasswordButton

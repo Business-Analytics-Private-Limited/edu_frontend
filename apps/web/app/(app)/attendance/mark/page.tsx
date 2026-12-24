@@ -15,10 +15,12 @@ import { ActionForm, Badge, Field, Input, PageHeader } from '@eduplatform/ui';
 import { History } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { canAt, getMe } from '../../../../lib/me';
-import type { OrganizationSettings, Roster } from '../../../../lib/types';
+import type { Roster } from '../../../../lib/types';
 import { saveRegister } from '../actions';
-import { SOURCE_LABEL, shiftDay, STATUS_LABEL, STATUSES } from '../labels';
+import { SOURCE_LABEL, STATUS_LABEL, STATUSES } from '../labels';
+import { shiftDay } from '../../../../lib/dates';
 
 export default async function MarkAttendancePage({
   searchParams,
@@ -28,12 +30,7 @@ export default async function MarkAttendancePage({
   const params = await searchParams;
   const classId = params.classId ?? '';
   const me = await getMe();
-  // No date in the link: today, in the organization's time zone (YYYY-MM-DD).
-  const date =
-    params.date ||
-    new Intl.DateTimeFormat('en-CA', {
-      timeZone: (await api<OrganizationSettings>('/organization/settings')).timeZone,
-    }).format(new Date());
+  const date = params.date || (await getToday());
   const first = await api<Roster>(
     `/attendance/roster?${new URLSearchParams({ classId, date, ...(params.period ? { period: params.period } : {}) })}`,
   );

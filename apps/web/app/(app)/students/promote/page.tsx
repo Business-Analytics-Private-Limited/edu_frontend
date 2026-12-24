@@ -30,6 +30,8 @@ import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { api, errorMessage } from '../../../../lib/api';
+import { dayAndTime, dayOf } from '../../../../lib/dates';
+import { getTimeZone, getToday } from '../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../lib/me';
 import { branchesForWork } from '../../../../lib/places';
 import type { AcademicYear, Branch, PromotionPreview, PromotionRun } from '../../../../lib/types';
@@ -64,7 +66,8 @@ export default async function PromotePage({
   }
 
   // Defaults: the current year (or the one that includes today) and the next later one.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await getToday();
+  const timeZone = await getTimeZone();
   const byStart = [...years].sort((a, b) => a.startsOn.localeCompare(b.startsOn));
   const thisYear =
     byStart.find((y) => y.status === 'ACTIVE') ??
@@ -204,9 +207,7 @@ export default async function PromotePage({
             <tbody>
               {runs.map((run) => (
                 <tr key={run.id}>
-                  <Td className="text-muted-foreground">
-                    {new Date(run.createdAt).toLocaleString()}
-                  </Td>
+                  <Td className="text-muted-foreground">{dayAndTime(run.createdAt, timeZone)}</Td>
                   <Td>
                     {run.fromYear} → {run.toYear}
                   </Td>
@@ -214,9 +215,7 @@ export default async function PromotePage({
                   <Td>{run.completed}</Td>
                   <Td className="text-right">
                     {run.undoneAt ? (
-                      <Badge variant="outline">
-                        Undone {new Date(run.undoneAt).toLocaleDateString()}
-                      </Badge>
+                      <Badge variant="outline">Undone {dayOf(run.undoneAt, timeZone)}</Badge>
                     ) : (
                       <ActionForm
                         action={undoPromotion.bind(null, run.id)}

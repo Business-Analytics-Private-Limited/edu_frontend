@@ -28,6 +28,7 @@ import { Upload } from 'lucide-react';
 import Link from 'next/link';
 import { SectionPicker } from '../../../../components/section-picker';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { ImportColumnGuide } from '../../../../components/import-column-guide';
 import { groupedColumns, importColumnsFor } from '../../../../lib/import-columns';
 import { can, canAt, getMe } from '../../../../lib/me';
@@ -63,7 +64,7 @@ export default async function ImportStudentsPage() {
   }
   const picker = await pickerData(branches.map((b) => b.id));
   const openYears = years.filter((y) => y.status !== 'CLOSED');
-  const startYear = startingYearId(openYears);
+  const startYear = startingYearId(openYears, await getToday());
   const manual = organization.admissionNumbering === 'MANUAL';
   const columns = importColumnsFor(organization.admissionNumbering);
   const canSetNumbering = canAt(me, 'students.settings.update', {});

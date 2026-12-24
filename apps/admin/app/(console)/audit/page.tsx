@@ -10,6 +10,7 @@
 import { Badge, Button, PageHeader, Select, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
+import { dayAndTime } from '../../../lib/dates';
 import type { OrganizationListItem, Page, PlatformAuditEntry } from '../../../lib/types';
 
 /** The actions worth filtering by; the list shows every action anyway. */
@@ -53,7 +54,12 @@ export default async function AuditPage({
       />
 
       <form className="mb-4 flex flex-wrap gap-2">
-        <Select name="organizationId" defaultValue={organizationId} className="w-full sm:w-64">
+        <Select
+          aria-label="Organization"
+          name="organizationId"
+          defaultValue={organizationId}
+          className="w-full sm:w-64"
+        >
           <option value="">All organizations</option>
           <option value="platform">EduPlatform itself</option>
           {organizations.items.map((org) => (
@@ -62,7 +68,7 @@ export default async function AuditPage({
             </option>
           ))}
         </Select>
-        <Select name="action" defaultValue={action} className="w-full sm:w-48">
+        <Select aria-label="Action" name="action" defaultValue={action} className="w-full sm:w-48">
           <option value="">All actions</option>
           {ACTIONS.map((a) => (
             <option key={a} value={a}>
@@ -90,7 +96,7 @@ export default async function AuditPage({
           {result.items.map((entry) => (
             <tr key={entry.id}>
               <Td className="whitespace-nowrap text-muted-foreground">
-                {new Date(entry.createdAt).toLocaleString()}
+                {dayAndTime(entry.createdAt)}
               </Td>
               <Td>
                 {entry.actorType === 'super_admin'

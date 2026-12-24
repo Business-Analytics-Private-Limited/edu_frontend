@@ -16,11 +16,13 @@ import {
 import { Users } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { branchesWith, can, canAt, getMe } from '../../../../lib/me';
 import { branchName } from '../../../../lib/places';
 import type { Branch, StaffDay } from '../../../../lib/types';
 import { saveStaffDay } from '../actions';
-import { shiftDay, SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT, STATUSES } from '../labels';
+import { SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT, STATUSES } from '../labels';
+import { shiftDay } from '../../../../lib/dates';
 
 export default async function StaffAttendancePage({
   searchParams,
@@ -46,7 +48,7 @@ export default async function StaffAttendancePage({
       </>
     );
   }
-  const date = params.date ?? new Date().toISOString().slice(0, 10);
+  const date = params.date ?? (await getToday());
   const day = await api<StaffDay>(
     `/attendance/staff?${new URLSearchParams({ branchId: branch.id, date })}`,
   );

@@ -68,7 +68,7 @@ export default async function UploadMarksPage({ params }: { params: Promise<{ id
             )}
           </CardContent>
         </Card>
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle>How to fill it in</CardTitle>
           </CardHeader>

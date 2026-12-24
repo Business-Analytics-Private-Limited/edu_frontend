@@ -29,6 +29,7 @@ import {
 import { StudentCards } from '../../../../components/student-cards';
 import { RowActions } from '../../../../components/student-row-actions';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../lib/me';
 import { getReports } from '../../../../lib/reports';
 import type {
@@ -67,6 +68,7 @@ export default async function TopRankersPage({ searchParams }: { searchParams: P
 
   const me = await getMe();
   const reports = await getReports();
+  const today = await getToday();
   const withMarks =
     me.enabledModules.includes('evaluation') &&
     can(me, 'evaluation.marks.view') &&
@@ -83,7 +85,7 @@ export default async function TopRankersPage({ searchParams }: { searchParams: P
       : null,
     withMarks ? api<ExamType[]>('/exam-types') : [],
   ]);
-  const year = years.find((y) => y.id === (filters.academicYearId || startingYearId(years)));
+  const year = years.find((y) => y.id === (filters.academicYearId || startingYearId(years, today)));
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const link = (change: Partial<Filters>) =>
     `/students/top-rankers?${new URLSearchParams(
@@ -164,7 +166,7 @@ export default async function TopRankersPage({ searchParams }: { searchParams: P
                     name="to"
                     type="date"
                     required
-                    defaultValue={new Date().toISOString().slice(0, 10)}
+                    defaultValue={today}
                     className="w-full sm:w-44"
                   />
                 </Field>

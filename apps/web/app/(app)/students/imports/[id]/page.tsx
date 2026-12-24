@@ -21,11 +21,14 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../../lib/api';
+import { dayAndTime } from '../../../../../lib/dates';
+import { getTimeZone } from '../../../../../lib/organization';
 import type { ImportRunDetail } from '../../../../../lib/types';
 
 export default async function ImportRunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const run = await api<ImportRunDetail>(`/students/imports/${id}`);
+  const timeZone = await getTimeZone();
   const missingCount = run.students.filter((s) => s.missing.length > 0).length;
 
   return (
@@ -33,7 +36,7 @@ export default async function ImportRunPage({ params }: { params: Promise<{ id: 
       <PageHeader
         back={{ href: '/students/imports', label: 'Back to import history' }}
         title={`Import ${run.code}`}
-        description={`${run.branchName} › ${run.section} · ${run.academicYearName} · by ${run.importedByName ?? '—'} on ${new Date(run.createdAt).toLocaleString()}${run.fileName ? ` · ${run.fileName}` : ''}`}
+        description={`${run.branchName} › ${run.section} · ${run.academicYearName} · by ${run.importedByName ?? '—'} on ${dayAndTime(run.createdAt, timeZone)}${run.fileName ? ` · ${run.fileName}` : ''}`}
       />
 
       <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-4">

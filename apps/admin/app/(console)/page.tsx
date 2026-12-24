@@ -17,6 +17,7 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../lib/api';
+import { dayOf } from '../../lib/dates';
 import type { Dashboard } from '../../lib/types';
 
 /** The super admin's main jobs, one click from the dashboard. */
@@ -117,9 +118,7 @@ export default async function DashboardPage() {
                     {org.status}
                   </Badge>
                 </Td>
-                <Td className="text-muted-foreground">
-                  {new Date(org.createdAt).toLocaleDateString('en-IN')}
-                </Td>
+                <Td className="text-muted-foreground">{dayOf(org.createdAt)}</Td>
               </tr>
             ))}
           </tbody>

@@ -18,6 +18,7 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
+import { dayAndTime } from '../../../lib/dates';
 import type { AttendanceOverview } from '../../../lib/types';
 
 const TYPE: Record<string, string> = {
@@ -103,11 +104,7 @@ export default async function AttendanceOverviewPage() {
                         {o.devicesOnline} of {o.devices} online
                         {o.lastPunchAt && (
                           <div className="text-xs text-muted-foreground">
-                            last punch{' '}
-                            {new Date(o.lastPunchAt).toLocaleString('en-GB', {
-                              dateStyle: 'medium',
-                              timeStyle: 'short',
-                            })}
+                            last punch {dayAndTime(o.lastPunchAt)}
                           </div>
                         )}
                       </>

@@ -10,6 +10,7 @@ import type {
   MarkingMode,
   MergeRule,
 } from '../../../lib/types';
+import { niceDay } from '../../../lib/dates';
 
 export const STATUSES: { value: AttendanceStatus; label: string; short: string }[] = [
   { value: 'PRESENT', label: 'Present', short: 'P' },
@@ -94,34 +95,6 @@ export const WEEKDAYS = [
   'Friday',
   'Saturday',
 ];
-
-/** The day before / after "YYYY-MM-DD". */
-export function shiftDay(day: string, by: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + by);
-  return d.toISOString().slice(0, 10);
-}
-
-/** "09:05" of a moment, in the organization's time zone. */
-export function clock(iso: string | null, timeZone: string): string {
-  if (!iso) return '—';
-  return new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(iso));
-}
-
-/** "3 Dec 2026" */
-export function niceDay(day: string): string {
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
-}
 
 /** "3 Dec 2026" or "3 Dec 2026 to 5 Dec 2026" */
 export function dayRange(from: string, to: string): string {

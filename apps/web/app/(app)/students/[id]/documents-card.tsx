@@ -17,6 +17,7 @@ import {
 } from '@eduplatform/ui';
 import type { DocumentType, StudentDocuments } from '../../../../lib/types';
 import { deleteDocument, reviewDocument, uploadDocument } from '../actions';
+import { dayOf } from '../../../../lib/dates';
 
 const STATUS = {
   UPLOADED: { label: 'To check', variant: 'warning' },
@@ -34,11 +35,13 @@ export function DocumentsCard({
   studentId,
   data,
   types,
+  timeZone,
   can,
 }: {
   studentId: string;
   data: StudentDocuments;
   types: DocumentType[];
+  timeZone: string;
   can: { upload: boolean; review: boolean; delete: boolean };
 }) {
   const activeTypes = types.filter((t) => t.isActive);
@@ -74,7 +77,7 @@ export function DocumentsCard({
               <span className="text-xs text-muted-foreground">{size(d.file.sizeBytes)}</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Uploaded by {d.uploadedByName} on {new Date(d.createdAt).toLocaleDateString()}
+              Uploaded by {d.uploadedByName} on {dayOf(d.createdAt, timeZone)}
               {d.verifiedByName &&
                 ` · ${d.status === 'VERIFIED' ? 'verified' : 'rejected'} by ${d.verifiedByName}`}
               {d.note && ` · ${d.note}`}
@@ -100,6 +103,7 @@ export function DocumentsCard({
                 >
                   <Input
                     name="note"
+                    aria-label="Why it is rejected"
                     placeholder="Why (e.g. blurred)"
                     required
                     className="h-8 w-full sm:w-48"

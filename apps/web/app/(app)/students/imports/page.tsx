@@ -7,6 +7,8 @@
 import { Badge, PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { dayAndTime } from '../../../../lib/dates';
+import { getTimeZone } from '../../../../lib/organization';
 import type { ImportRun, Page } from '../../../../lib/types';
 
 export default async function ImportHistoryPage({
@@ -16,6 +18,7 @@ export default async function ImportHistoryPage({
 }) {
   const { page = '1' } = await searchParams;
   const result = await api<Page<ImportRun>>(`/students/imports?page=${page}&pageSize=25`);
+  const timeZone = await getTimeZone();
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   return (
@@ -51,7 +54,7 @@ export default async function ImportHistoryPage({
                   <span className="block text-xs text-muted-foreground">{run.fileName}</span>
                 )}
               </Td>
-              <Td>{new Date(run.createdAt).toLocaleString()}</Td>
+              <Td>{dayAndTime(run.createdAt, timeZone)}</Td>
               <Td>
                 {run.branchName} › {run.section}
                 <span className="block text-xs text-muted-foreground">{run.academicYearName}</span>

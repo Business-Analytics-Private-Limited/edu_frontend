@@ -30,6 +30,7 @@ import {
 import { FileSpreadsheet } from 'lucide-react';
 import { AutoSubmitForm } from '../../../../components/auto-submit-form';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../lib/me';
 import { branchesForWork } from '../../../../lib/places';
 import { classPaths } from '../../../../lib/structure';
@@ -61,6 +62,18 @@ export default async function NewExamPage({
   const params = await searchParams;
   const me = await getMe();
   const back = { href: '/evaluation', label: 'Back to exams' };
+  if (!can(me, 'evaluation.exam.create')) {
+    return (
+      <>
+        <PageHeader back={back} title="New exam" />
+        <EmptyState
+          icon={<FileSpreadsheet />}
+          title="No access"
+          description="Your roles don't allow adding exams."
+        />
+      </>
+    );
+  }
   const [types, years, allBranches, structure, subjects, schemes] = await Promise.all([
     api<ExamType[]>('/exam-types'),
     api<AcademicYear[]>('/academic-years'),
@@ -97,7 +110,9 @@ export default async function NewExamPage({
   // The type chosen in step 1: step 2 starts with its usual subjects (its pattern).
   const type = activeTypes.find((t) => t.id === params.examTypeId) ?? activeTypes[0];
   const yearId =
-    openYears.find((y) => y.id === params.academicYearId)?.id ?? startingYearId(openYears) ?? '';
+    openYears.find((y) => y.id === params.academicYearId)?.id ??
+    startingYearId(openYears, await getToday()) ??
+    '';
   const yearName = openYears.find((y) => y.id === yearId)?.name;
   const pattern = new Map(type.subjects.map((s) => [s.subjectId, s]));
   /** A subject row as the pattern says (ticked, maximum, pass marks), or as `ticked` says. */

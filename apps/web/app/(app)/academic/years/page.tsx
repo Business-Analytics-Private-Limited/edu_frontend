@@ -20,6 +20,7 @@ import {
   Th,
 } from '@eduplatform/ui';
 import { api } from '../../../../lib/api';
+import { niceDay } from '../../../../lib/dates';
 import { canAt, getMe } from '../../../../lib/me';
 import type { AcademicYear } from '../../../../lib/types';
 import { activateYear, createYear, deleteYear } from '../actions';
@@ -38,7 +39,7 @@ export default async function AcademicYearsPage() {
         description="One set of years for every branch; making a year current closes the previous one."
       />
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <Table>
             <TableHead>
               <tr>
@@ -53,8 +54,8 @@ export default async function AcademicYearsPage() {
               {years.map((year) => (
                 <tr key={year.id}>
                   <Td className="font-medium">{year.name}</Td>
-                  <Td>{new Date(year.startsOn).toLocaleDateString()}</Td>
-                  <Td>{new Date(year.endsOn).toLocaleDateString()}</Td>
+                  <Td>{niceDay(year.startsOn)}</Td>
+                  <Td>{niceDay(year.endsOn)}</Td>
                   <Td>
                     <Badge variant={STATUS_BADGE[year.status]}>{STATUS_LABEL[year.status]}</Badge>
                   </Td>

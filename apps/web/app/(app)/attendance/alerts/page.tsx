@@ -20,10 +20,12 @@ import {
 } from '@eduplatform/ui';
 import { BellRing } from 'lucide-react';
 import { api } from '../../../../lib/api';
+import { getTimeZone } from '../../../../lib/organization';
 import { branchesWith, can, canAt, getMe } from '../../../../lib/me';
 import type { AttendanceAlert, AttendanceSettings, Branch } from '../../../../lib/types';
 import { runAlerts } from '../actions';
-import { CHANNEL_LABEL, niceDay } from '../labels';
+import { CHANNEL_LABEL } from '../labels';
+import { dayOf } from '../../../../lib/dates';
 
 const STATUS = {
   SENT: { label: 'Shown in the app', variant: 'success' },
@@ -38,6 +40,7 @@ export default async function AlertsPage({
 }) {
   const params = await searchParams;
   const me = await getMe();
+  const timeZone = await getTimeZone();
   const reach = branchesWith(me, 'attendance.alert.view');
   const branches = (can(me, 'platform.branch.view') ? await api<Branch[]>('/branches') : []).filter(
     (b) => reach === 'all' || reach.includes(b.id),
@@ -126,7 +129,7 @@ export default async function AlertsPage({
               <Td>
                 <Badge variant={STATUS[a.status].variant}>{STATUS[a.status].label}</Badge>
               </Td>
-              <Td>{niceDay(a.createdAt)}</Td>
+              <Td>{dayOf(a.createdAt, timeZone)}</Td>
             </tr>
           ))}
           {alerts.length === 0 && (

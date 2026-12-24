@@ -1,8 +1,9 @@
 /**
  * Which academic year a year list in a form starts on.
  *
- *   <Select name="academicYearId" required defaultValue={startingYearId(openYears) ?? ''}>
- *     {!startingYearId(openYears) && <option value="">Choose the year…</option>}
+ *   const startYear = startingYearId(openYears, await getToday());
+ *   <Select name="academicYearId" required defaultValue={startYear ?? ''}>
+ *     {!startYear && <option value="">Choose the year…</option>}
  *
  * The current year (ACTIVE); else the open year that includes today; else, when only one year
  * is open, that one; else none, and the user must choose. Never simply the first in the list:
@@ -11,8 +12,8 @@
  */
 import type { AcademicYear } from './types';
 
-export function startingYearId(years: AcademicYear[]): string | undefined {
-  const today = new Date().toISOString().slice(0, 10);
+/** `today`: YYYY-MM-DD in the organization's time zone (getToday() in lib/organization.ts). */
+export function startingYearId(years: AcademicYear[], today: string): string | undefined {
   const open = years.filter((y) => y.status !== 'CLOSED');
   return (
     open.find((y) => y.status === 'ACTIVE') ??

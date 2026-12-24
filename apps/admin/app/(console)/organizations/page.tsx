@@ -44,11 +44,12 @@ export default async function OrganizationsPage({
       <form className="mb-4 flex flex-wrap gap-2">
         <Input
           name="search"
+          aria-label="Search by name or slug"
           defaultValue={search}
           placeholder="Search name or slug"
           className="w-full sm:max-w-xs"
         />
-        <Select name="status" defaultValue={status} className="w-full sm:w-40">
+        <Select aria-label="Status" name="status" defaultValue={status} className="w-full sm:w-40">
           <option value="">All statuses</option>
           <option value="ACTIVE">Active</option>
           <option value="SUSPENDED">Suspended</option>

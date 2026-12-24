@@ -32,7 +32,7 @@ export default async function GradingPage() {
         description="Grading schemes turn a percentage into a grade, per subject and overall. Exams use the default unless they choose another."
       />
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="grid content-start gap-4 lg:col-span-2">
+        <div className="min-w-0 grid content-start gap-4 lg:col-span-2">
           {schemes.length === 0 && (
             <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
               No grading schemes yet: results show marks and percentages only.

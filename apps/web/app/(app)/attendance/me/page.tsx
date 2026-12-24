@@ -26,14 +26,8 @@ import { api } from '../../../../lib/api';
 import { can, getMe } from '../../../../lib/me';
 import type { LeaveRequest, MyStaffAttendance, OrganizationSettings } from '../../../../lib/types';
 import { checkIn, checkOut, decideLeave, requestLeave } from '../actions';
-import {
-  clock,
-  dayRange,
-  LEAVE_LABEL,
-  LEAVE_VARIANT,
-  STATUS_LABEL,
-  STATUS_VARIANT,
-} from '../labels';
+import { dayRange, LEAVE_LABEL, LEAVE_VARIANT, STATUS_LABEL, STATUS_VARIANT } from '../labels';
+import { clock } from '../../../../lib/dates';
 
 export default async function MyAttendancePage() {
   const me = await getMe();

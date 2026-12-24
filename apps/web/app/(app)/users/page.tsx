@@ -15,6 +15,8 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
+import { dayAndTime } from '../../../lib/dates';
+import { getTimeZone } from '../../../lib/organization';
 import { can, getMe } from '../../../lib/me';
 import type { Page, User } from '../../../lib/types';
 import { placeLabel } from './place';
@@ -29,6 +31,7 @@ export default async function UsersPage({
   if (search) query.set('search', search);
   if (status) query.set('status', status);
   const [me, result] = await Promise.all([getMe(), api<Page<User>>(`/users?${query}`)]);
+  const timeZone = await getTimeZone();
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   return (
@@ -48,11 +51,12 @@ export default async function UsersPage({
       <form className="mb-4 flex flex-wrap gap-2">
         <Input
           name="search"
+          aria-label="Search by name or email"
           defaultValue={search}
           placeholder="Search name or email"
           className="w-full sm:max-w-xs"
         />
-        <Select name="status" defaultValue={status} className="w-full sm:w-40">
+        <Select aria-label="Status" name="status" defaultValue={status} className="w-full sm:w-40">
           <option value="">All statuses</option>
           <option value="ACTIVE">Active</option>
           <option value="INACTIVE">Inactive</option>
@@ -91,7 +95,7 @@ export default async function UsersPage({
                 </Badge>
               </Td>
               <Td className="text-muted-foreground">
-                {user.lastLoginAt ? new Date(user.lastLoginAt).toLocaleString() : 'Never'}
+                {user.lastLoginAt ? dayAndTime(user.lastLoginAt, timeZone) : 'Never'}
               </Td>
             </tr>
           ))}

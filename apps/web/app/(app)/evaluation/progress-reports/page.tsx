@@ -13,6 +13,7 @@ import {
   type StudentFilterValues,
 } from '../../../../components/student-filters';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { can, getMe } from '../../../../lib/me';
 import type {
   AcademicYear,
@@ -41,7 +42,7 @@ export default async function ProgressReportsPage({
   const filters = {
     ...params,
     branchId,
-    academicYearId: params.academicYearId ?? startingYearId(years),
+    academicYearId: params.academicYearId ?? startingYearId(years, await getToday()),
   };
   const query = filterQuery(filters);
   query.set('page', params.page ?? '1');

@@ -9,6 +9,7 @@
  *     `submitLabel` and is red for destructive buttons
  *   - disables the button while saving
  *   - keeps what the user typed when there is an error
+ *   - refuses a file over 5 MB before sending it (the server would drop the whole request)
  *   - optionally asks "Are you sure?" first, and optionally empties itself after success
  *   - optionally a `secondary` button: the action reads which button was clicked, e.g.
  *     form.get('intent') === 'import' (the import page: "Check the file" / "Import students")
@@ -69,6 +70,9 @@ export interface ActionFormProps {
   children?: ReactNode;
 }
 
+/** The API's limit for one file. Next.js takes 6 MB per form (serverActions in next.config.ts). */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
 const PendingContext = createContext(false);
 
 /** Inside an ActionForm: true while it is being sent (to disable a custom submit button). */
@@ -93,7 +97,13 @@ function markField(target: EventTarget, force: boolean) {
   if (!box) return;
   if (!force && !box.dataset.touched) return;
   box.dataset.touched = '1';
-  box.dataset.error = target.willValidate && !target.validity.valid ? target.validationMessage : '';
+  if (!target.willValidate || target.validity.valid) {
+    box.dataset.error = '';
+    return;
+  }
+  // A field with a pattern says in its title what is allowed; the browser's own text doesn't.
+  box.dataset.error =
+    target.validity.patternMismatch && target.title ? target.title : target.validationMessage;
 }
 
 export function ActionForm({
@@ -146,6 +156,14 @@ export function ActionForm({
     const fields = new FormData(event.currentTarget, submitter);
     const isSecondary = Boolean(secondary && submitter?.dataset.secondary);
     setClicked(isSecondary ? 'secondary' : 'main');
+    const tooBig = [...fields.values()].find(
+      (value) => value instanceof File && value.size > MAX_FILE_BYTES,
+    );
+    if (tooBig instanceof File) {
+      const megabytes = (tooBig.size / 1024 / 1024).toFixed(1);
+      void notify(`${tooBig.name} has ${megabytes} MB. A file may have 5 MB at most.`, 'error');
+      return;
+    }
     if (confirmMessage) {
       const confirmed = await confirmDialog({
         text: confirmMessage,

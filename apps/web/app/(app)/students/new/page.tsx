@@ -10,6 +10,7 @@
 import { ActionForm, EmptyState, PageHeader } from '@eduplatform/ui';
 import { UserPlus } from 'lucide-react';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { can, getMe } from '../../../../lib/me';
 import { branchesForWork } from '../../../../lib/places';
 import { pickerData } from '../../../../lib/structure';
@@ -46,7 +47,7 @@ export default async function AddStudentPage() {
       ])
     : [[], null];
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = await getToday();
 
   return (
     <>
@@ -65,6 +66,7 @@ export default async function AddStudentPage() {
             }))}
           manual={organization.admissionNumbering === 'MANUAL'}
           pattern={organization.admissionNoPattern}
+          today={today}
         />
       </ActionForm>
     </>

@@ -6,7 +6,8 @@
 import { Badge, PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import { api } from '../../../../lib/api';
 import type { AttendanceHistory, OrganizationSettings } from '../../../../lib/types';
-import { clock, niceDay, SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT } from '../labels';
+import { SOURCE_LABEL, STATUS_LABEL, STATUS_VARIANT } from '../labels';
+import { clock, niceDay } from '../../../../lib/dates';
 
 export default async function AttendanceHistoryPage({
   searchParams,

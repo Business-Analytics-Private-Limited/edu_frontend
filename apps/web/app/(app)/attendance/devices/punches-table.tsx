@@ -6,7 +6,7 @@ import { Badge, Button, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import { ArrowUp } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { Punch } from '../../../../lib/types';
-import { clock, niceDay } from '../labels';
+import { dayAndTime } from '../../../../lib/dates';
 
 const PAGE_SIZE = 25;
 
@@ -59,9 +59,7 @@ export function PunchesTable({ punches, timeZone, branchName }: PunchesTableProp
         <tbody>
           {visiblePunches.map((p) => (
             <tr key={p.id}>
-              <Td>
-                {niceDay(p.punchedAt)} {clock(p.punchedAt, timeZone)}
-              </Td>
+              <Td>{dayAndTime(p.punchedAt, timeZone)}</Td>
               {branchName && <Td className="text-muted-foreground">{branchName}</Td>}
               <Td className="font-medium">{p.deviceName ?? 'Unknown device'}</Td>
               <Td className="font-mono">{p.deviceUserId}</Td>

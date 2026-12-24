@@ -111,7 +111,10 @@ export function PromotionBoard({
                   </span>
                 </span>
               </label>
-              <div data-field className="ep-field flex w-full flex-col gap-1 sm:w-auto">
+              <div
+                data-field
+                className="ep-field flex w-full flex-col gap-1 sm:w-auto sm:max-w-full"
+              >
                 <div className="flex items-center gap-2">
                   <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
                   <Select

@@ -8,11 +8,11 @@
  */
 
 /**
- * Letters, spaces, . ' and - ; starts with a letter. For the HTML `pattern` attribute, which
+ * English letters, spaces, . ' and - ; starts with a letter. For the HTML `pattern` attribute, which
  * browsers read in the strict "v" regex mode: - and / inside [...] need a backslash.
  */
 export const NAME_PATTERN = String.raw`[A-Za-z][A-Za-z .'’\-]*`;
-export const NAME_TITLE = 'Letters, spaces, dots, apostrophes and hyphens only';
+export const NAME_TITLE = 'English letters (A to Z), spaces, dots, apostrophes and hyphens only';
 
 /** A 10-digit mobile number starting with 6-9 (spaces and +91 are removed by the API). */
 export const PHONE_PATTERN = String.raw`(\+?91[ \-]?)?[6-9][0-9]{4}[ \-]?[0-9]{5}`;

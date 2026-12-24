@@ -472,9 +472,9 @@ export async function addDevice(_previous: FormState, form: FormData): Promise<F
               pullUrl: text(form, 'pullUrl') || undefined,
               apiUsername: text(form, 'apiUsername') || undefined,
               apiPassword: text(form, 'apiPassword') || undefined,
-              autoMapByAdmissionNo: form.get('autoMapByAdmissionNo') === 'on',
             }
           : {}),
+        autoMapByAdmissionNo: form.get('autoMapByAdmissionNo') === 'on',
       },
     });
   } catch (error) {

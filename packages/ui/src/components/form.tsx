@@ -52,7 +52,8 @@ export function FileInput({ className, ...props }: Omit<ComponentProps<'input'>,
 }
 
 export function Select({ className, ...props }: ComponentProps<'select'>) {
-  return <select className={cn(fieldStyles, 'pr-8', className)} {...props} />;
+  // contain-paint: Safari's engine counts the hidden end of a long option as page width.
+  return <select className={cn(fieldStyles, 'pr-8 contain-paint', className)} {...props} />;
 }
 
 /**

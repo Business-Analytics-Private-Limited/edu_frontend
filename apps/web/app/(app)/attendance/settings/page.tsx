@@ -48,15 +48,8 @@ import {
   saveAttendanceRules,
   setWorkingDay,
 } from '../actions';
-import {
-  CHANNEL_LABEL,
-  MERGE_LABEL,
-  MODE_LABEL,
-  niceDay,
-  shiftDay,
-  SLOT_TYPES,
-  WEEKDAYS,
-} from '../labels';
+import { CHANNEL_LABEL, MERGE_LABEL, MODE_LABEL, SLOT_TYPES, WEEKDAYS } from '../labels';
+import { niceDay, shiftDay } from '../../../../lib/dates';
 
 export default async function AttendanceSettingsPage({
   searchParams,
@@ -637,9 +630,9 @@ async function BranchSetup({
                 <Field label="Ends" htmlFor="send">
                   <Input id="send" name="endsAt" type="time" defaultValue="16:30" required />
                 </Field>
-                <Field label="Late after (min)" htmlFor="graceMinutes">
+                <Field label="Late after (min)" htmlFor="shiftGraceMinutes">
                   <Input
-                    id="graceMinutes"
+                    id="shiftGraceMinutes"
                     name="graceMinutes"
                     type="number"
                     min={0}

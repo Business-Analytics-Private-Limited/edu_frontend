@@ -59,6 +59,8 @@ interface Props {
   picker: Omit<SectionPickerProps, 'branches' | 'name'> | null;
   /** Open academic years; `current` = the active one, `today` = its dates include today. */
   years: { id: string; name: string; current: boolean; today: boolean }[];
+  /** YYYY-MM-DD in the organization's time zone. */
+  today: string;
   /** Admission numbers are typed in (MANUAL). */
   manual: boolean;
   /** The automatic pattern, e.g. {CODE}{YY}{SEQ:4}. */
@@ -106,13 +108,12 @@ const PARENTS = [
 
 type Values = Record<string, string>;
 
-export function AdmissionWizard({ branches, picker, years, manual, pattern }: Props) {
+export function AdmissionWizard({ branches, picker, years, manual, pattern, today }: Props) {
   const [step, setStep] = useState(0);
   const [reached, setReached] = useState(0);
-  const [values, setValues] = useState<Values>({});
+  const [values, setValues] = useState<Values>({ admissionDate: today });
   const rootRef = useRef<HTMLDivElement>(null);
   const pending = useActionFormPending();
-  const today = new Date().toISOString().slice(0, 10);
 
   const form = () => rootRef.current?.closest('form') ?? null;
   /** Reads the whole form (all steps) for the card and the review, right now. */
@@ -602,11 +603,14 @@ export function AdmissionWizard({ branches, picker, years, manual, pattern }: Pr
               {step + 1} / {STEPS.length}
             </span>
             {step < LAST ? (
-              <Button type="button" onClick={() => goTo(step + 1)} className="min-w-28">
+              // The keys keep this a different button from "Add student": React would otherwise
+              // turn the clicked "Next" into the submit button and send the form unreviewed.
+              <Button key="next" type="button" onClick={() => goTo(step + 1)} className="min-w-28">
                 Next <ArrowRight />
               </Button>
             ) : (
               <Button
+                key="add"
                 type="submit"
                 disabled={pending}
                 className="min-w-36 bg-linear-to-r from-primary to-highlight shadow-lg shadow-primary/25"

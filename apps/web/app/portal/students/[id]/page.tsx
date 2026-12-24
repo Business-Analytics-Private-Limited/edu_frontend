@@ -20,6 +20,7 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { niceDay, shiftDay, todayIn } from '../../../../lib/dates';
 import { getMe } from '../../../../lib/me';
 import type {
   PortalAttendance,
@@ -41,8 +42,8 @@ export default async function PortalStudentPage({ params }: { params: Promise<{ 
   if (!(await getMe()).enabledModules.includes('portal')) return null; // the layout explains
   const student = await api<PortalStudent>(`/portal/students/${id}`);
   const me = await api<{ attendance: boolean; results?: boolean }>('/portal/me');
-  const to = new Date().toISOString().slice(0, 10);
-  const from = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const to = todayIn(student.organization.timeZone);
+  const from = shiftDay(to, -30);
   const attendance = me.attendance
     ? await api<PortalAttendance>(
         `/portal/students/${id}/attendance?${new URLSearchParams({ from, to })}`,
@@ -83,7 +84,7 @@ export default async function PortalStudentPage({ params }: { params: Promise<{ 
               <dt className="text-muted-foreground">Roll no</dt>
               <dd>{current?.rollNo ?? '—'}</dd>
               <dt className="text-muted-foreground">Date of birth</dt>
-              <dd>{new Date(student.dateOfBirth).toLocaleDateString()}</dd>
+              <dd>{niceDay(student.dateOfBirth)}</dd>
               {student.guardians?.map((g) => (
                 <div key={g.guardian.fullName} className="contents">
                   <dt className="text-muted-foreground">{RELATIONS[g.relation]}</dt>
@@ -122,7 +123,7 @@ export default async function PortalStudentPage({ params }: { params: Promise<{ 
                   .filter((d) => d.status !== 'PRESENT')
                   .map((d) => (
                     <li key={d.date}>
-                      {new Date(`${d.date}T00:00:00Z`).toLocaleDateString()}:{' '}
+                      {niceDay(d.date)}:{' '}
                       <span className="font-medium">{STATUS_LABEL[d.status]}</span>
                       {d.remark ? (
                         <span className="text-muted-foreground"> · {d.remark}</span>

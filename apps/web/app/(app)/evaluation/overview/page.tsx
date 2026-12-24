@@ -8,6 +8,7 @@ import { PieChart } from 'lucide-react';
 import Link from 'next/link';
 import { AutoSubmitForm } from '../../../../components/auto-submit-form';
 import { api } from '../../../../lib/api';
+import { getToday } from '../../../../lib/organization';
 import { can, getMe } from '../../../../lib/me';
 import type { AcademicYear, YearOverviewRow } from '../../../../lib/types';
 import { startingYearId } from '../../../../lib/years';
@@ -22,7 +23,8 @@ export default async function YearOverviewPage({
   const params = await searchParams;
   const me = await getMe();
   const years = can(me, 'academic.year.view') ? await api<AcademicYear[]>('/academic-years') : [];
-  const yearId = params.academicYearId ?? startingYearId(years) ?? years[0]?.id ?? '';
+  const yearId =
+    params.academicYearId ?? startingYearId(years, await getToday()) ?? years[0]?.id ?? '';
   const rows = yearId
     ? await api<YearOverviewRow[]>(`/exam-overview?academicYearId=${encodeURIComponent(yearId)}`)
     : [];

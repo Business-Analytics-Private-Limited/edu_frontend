@@ -27,6 +27,7 @@ import { Layers } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
 import { branchesWith, canAt, getMe } from '../../../../lib/me';
+import { classPaths } from '../../../../lib/structure';
 import { branchName } from '../../../../lib/places';
 import type { Branch, BranchSections, ClassItem, Structure } from '../../../../lib/types';
 import { createSection, deleteClass, setClassInUse } from '../actions';
@@ -81,11 +82,14 @@ export default async function SectionsPage({
   const groupNames = structure.builtIn
     .filter((g) => branchRuns.includes(g.code))
     .map((g) => g.name);
+  // In the structure's own order (Class 1, Class 2 … Class 10), not by the alphabet.
+  const treeOrder = classPaths(structure.classes).map((c) => c.id);
+  const position = (c: ClassItem) => treeOrder.indexOf(c.placeholder ? c.parentId! : c.id);
   const parents = structure.classes
     .filter((c) => c.level === structure.sectionLevel - 1 && c.isActive)
     .filter((c) => !intermediate || branchRuns.includes(groupCode(c) ?? ''))
-    .map((c) => ({ id: c.id, label: label(c) }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a, b) => position(a) - position(b))
+    .map((c) => ({ id: c.id, label: label(c) }));
   const path = `/academic/sections?branch=${branch.id}`;
 
   return (
@@ -112,7 +116,7 @@ export default async function SectionsPage({
       </form>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <Table>
             <TableHead>
               <tr>

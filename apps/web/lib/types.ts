@@ -904,7 +904,7 @@ export interface PortalStudent {
   admissionNo: string;
   dateOfBirth: string;
   status: StudentStatus;
-  organization: { name: string };
+  organization: { name: string; timeZone: string };
   branch: { name: string };
   placement: { academicYear: string; section: string; rollNo: string | null } | null;
   guardians?: {

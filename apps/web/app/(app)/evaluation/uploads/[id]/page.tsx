@@ -16,11 +16,14 @@ import {
   Th,
 } from '@eduplatform/ui';
 import { api } from '../../../../../lib/api';
+import { dayAndTime } from '../../../../../lib/dates';
+import { getTimeZone } from '../../../../../lib/organization';
 import type { MarksUpload } from '../../../../../lib/types';
 
 export default async function MarksUploadPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const upload = await api<MarksUpload>(`/marks-uploads/${id}`);
+  const timeZone = await getTimeZone();
   const excluded = upload.excludedRows ?? [];
 
   return (
@@ -28,7 +31,7 @@ export default async function MarksUploadPage({ params }: { params: Promise<{ id
       <PageHeader
         back={{ href: `/evaluation/exams/${upload.examId}`, label: 'Back to the exam' }}
         title={`Marks upload ${upload.code}`}
-        description={`${upload.exam?.name ?? ''} · ${new Date(upload.createdAt).toLocaleString()} · by ${
+        description={`${upload.exam?.name ?? ''} · ${dayAndTime(upload.createdAt, timeZone)} · by ${
           upload.uploadedByName || 'unknown'
         }${upload.fileName ? ` · ${upload.fileName}` : ''}`}
       />

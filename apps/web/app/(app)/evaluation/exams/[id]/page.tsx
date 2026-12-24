@@ -26,6 +26,8 @@ import { BarChart3, Files, FileText, Pencil, PieChart, Upload } from 'lucide-rea
 import Link from 'next/link';
 import { PdfPreviewButton } from '../../../../../components/pdf-preview-button';
 import { api } from '../../../../../lib/api';
+import { dayAndTime } from '../../../../../lib/dates';
+import { getTimeZone } from '../../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../../lib/me';
 import type { ExamDetail, ExamPart, GradingScheme, MarksUpload } from '../../../../../lib/types';
 import { deleteExam, setExamLocked, setExamScheme } from '../../actions';
@@ -34,6 +36,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const me = await getMe();
   const exam = await api<ExamDetail>(`/exams/${id}`);
+  const timeZone = await getTimeZone();
   const uploads = can(me, 'evaluation.marks.view')
     ? await api<MarksUpload[]>(`/exams/${id}/uploads`)
     : [];
@@ -324,7 +327,7 @@ export default async function ExamPage({ params }: { params: Promise<{ id: strin
                       <span className="block text-xs text-muted-foreground">{u.fileName}</span>
                     )}
                   </Td>
-                  <Td>{new Date(u.createdAt).toLocaleString()}</Td>
+                  <Td>{dayAndTime(u.createdAt, timeZone)}</Td>
                   <Td>{u.uploadedByName || '—'}</Td>
                   <Td className="text-right">{u.totalRows}</Td>
                   <Td className="text-right">{u.savedCount}</Td>

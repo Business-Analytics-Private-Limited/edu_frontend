@@ -49,12 +49,18 @@ export function StudentFilters({
       ))}
       <Input
         name="search"
+        aria-label="Search by name, admission number or phone"
         defaultValue={filters.search}
         placeholder="Name, admission no or phone"
         className="w-full sm:max-w-xs"
       />
       {branches.length > 1 && (
-        <Select name="branchId" defaultValue={filters.branchId ?? ''} className="w-full sm:w-44">
+        <Select
+          aria-label="Branch"
+          name="branchId"
+          defaultValue={filters.branchId ?? ''}
+          className="w-full sm:w-44"
+        >
           <option value="">All branches</option>
           {branches.map((b) => (
             <option key={b.id} value={b.id}>
@@ -66,6 +72,7 @@ export function StudentFilters({
       {years.length > 0 && (
         <Select
           name="academicYearId"
+          aria-label="Academic year"
           defaultValue={filters.academicYearId ?? ''}
           className="w-full sm:w-36"
         >
@@ -78,7 +85,12 @@ export function StudentFilters({
         </Select>
       )}
       {classOptions.length > 0 && (
-        <Select name="classId" defaultValue={filters.classId ?? ''} className="w-full sm:w-72">
+        <Select
+          aria-label="Class, group or stream"
+          name="classId"
+          defaultValue={filters.classId ?? ''}
+          className="w-full sm:w-72"
+        >
           <option value="">All {structure!.levels[0].toLowerCase()}s, groups and streams</option>
           {classOptions.map((c) => (
             <option key={c.id} value={c.id}>
@@ -88,7 +100,12 @@ export function StudentFilters({
         </Select>
       )}
       {sections.length > 0 && (
-        <Select name="sectionId" defaultValue={filters.sectionId ?? ''} className="w-full sm:w-72">
+        <Select
+          aria-label="Section"
+          name="sectionId"
+          defaultValue={filters.sectionId ?? ''}
+          className="w-full sm:w-72"
+        >
           <option value="">Every section of the branch</option>
           {sections.map((s) => (
             <option key={s.id} value={s.id}>

@@ -4,8 +4,9 @@
  */
 import { Badge, PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import { api } from '../../../../../lib/api';
+import { getTimeZone } from '../../../../../lib/organization';
 import type { AttendanceImportDetail } from '../../../../../lib/types';
-import { niceDay } from '../../labels';
+import { dayOf } from '../../../../../lib/dates';
 
 export default async function AttendanceImportPage({
   params,
@@ -14,12 +15,13 @@ export default async function AttendanceImportPage({
 }) {
   const { id } = await params;
   const run = await api<AttendanceImportDetail>(`/attendance/imports/${id}`);
+  const timeZone = await getTimeZone();
   return (
     <>
       <PageHeader
         back={{ href: '/attendance/import', label: 'Back to import' }}
         title={`${run.code} · ${run.fileName}`}
-        description={`${run.rowsSaved} of ${run.rowsTotal} row(s) saved · by ${run.createdByName} on ${niceDay(run.createdAt)}`}
+        description={`${run.rowsSaved} of ${run.rowsTotal} row(s) saved · by ${run.createdByName} on ${dayOf(run.createdAt, timeZone)}`}
       />
       {run.excluded.length === 0 ? (
         <p className="rounded-md border bg-muted px-4 py-3 text-sm">Every row was saved.</p>

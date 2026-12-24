@@ -19,10 +19,12 @@ import {
 } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { getTimeZone } from '../../../../lib/organization';
 import { branchesWith, can, getMe } from '../../../../lib/me';
 import type { Branch, LeaveRequest, LeaveStatus } from '../../../../lib/types';
 import { decideLeave, requestLeave } from '../actions';
-import { dayRange, LEAVE_LABEL, LEAVE_VARIANT, niceDay } from '../labels';
+import { dayRange, LEAVE_LABEL, LEAVE_VARIANT } from '../labels';
+import { dayOf } from '../../../../lib/dates';
 
 const TABS: { value: LeaveStatus | ''; label: string }[] = [
   { value: 'PENDING', label: 'Waiting' },
@@ -38,6 +40,7 @@ export default async function LeavePage({
 }) {
   const params = await searchParams;
   const me = await getMe();
+  const timeZone = await getTimeZone();
   const status = (params.status ?? 'PENDING') as LeaveStatus | '';
   const reach = branchesWith(me, 'attendance.leave.view');
   const [requests, branches] = await Promise.all([
@@ -89,7 +92,7 @@ export default async function LeavePage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <ul className="flex flex-col gap-3 lg:col-span-2">
+        <ul className="min-w-0 flex flex-col gap-3 lg:col-span-2">
           {requests.map((l) => (
             <li key={l.id} className="rounded-lg border p-4 text-sm">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -106,7 +109,7 @@ export default async function LeavePage({
                   </div>
                   <div className="text-muted-foreground">“{l.reason}”</div>
                   <div className="mt-1 text-xs text-muted-foreground">
-                    Asked by {l.requestedByName} on {niceDay(l.createdAt)}
+                    Asked by {l.requestedByName} on {dayOf(l.createdAt, timeZone)}
                     {l.decidedByName &&
                       ` · ${LEAVE_LABEL[l.status].toLowerCase()} by ${l.decidedByName}${l.decisionNote ? `: ${l.decisionNote}` : ''}`}
                   </div>

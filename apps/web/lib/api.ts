@@ -8,11 +8,12 @@
  * - 401 (not logged in / session ended): goes to /logout, which clears the cookie and shows login.
  * - 403 "Change your temporary password first": goes to /change-password (ADR-0028).
  * - 403 on a page: shows the "No access" message instead of a crash.
+ * - 404 on a page: shows "Not found" (not-found.tsx).
  * - Other errors throw ApiError with the API's message, for forms to show.
  */
 import 'server-only';
 import { headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect, unstable_rethrow } from 'next/navigation';
 import { getToken } from './session';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:3000/api/v1';
@@ -54,6 +55,7 @@ export async function api<T = unknown>(path: string, options: ApiOptions = {}): 
     redirect('/change-password');
   }
   if (response.status === 403 && method === 'GET') redirect('/no-access');
+  if (method === 'GET' && (response.status === 404 || isWrongId(data))) notFound();
 
   if (!response.ok) throw new ApiError(response.status, messageOf(data));
   return data as T;
@@ -86,6 +88,11 @@ export async function endSession(token: string): Promise<void> {
   }).catch(() => undefined);
 }
 
+/** A link with something else than an id where the id belongs, e.g. /students/abc. */
+function isWrongId(data: { message?: string | string[] }): boolean {
+  return typeof data.message === 'string' && data.message.includes('uuid is expected');
+}
+
 /** The API's error message. Validation errors come as a list; they are joined into one line. */
 function messageOf(data: { message?: string | string[] }): string {
   if (Array.isArray(data.message)) return data.message.join('. ');
@@ -94,6 +101,7 @@ function messageOf(data: { message?: string | string[] }): string {
 
 /** For server actions: the message to show when an API call failed. */
 export function errorMessage(error: unknown): string {
+  unstable_rethrow(error); // going to login, "No access" or "Not found" is not a failure
   if (error instanceof ApiError) return error.message;
   return 'The server is not reachable. Is the backend running?';
 }

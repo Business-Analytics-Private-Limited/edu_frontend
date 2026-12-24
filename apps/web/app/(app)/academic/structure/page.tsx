@@ -186,7 +186,7 @@ export default async function StructurePage() {
           </Card>
         )}
 
-        <Card className="lg:col-span-2">
+        <Card className="min-w-0 lg:col-span-2">
           <CardHeader>
             <CardTitle>The whole structure</CardTitle>
             <CardDescription>
@@ -379,7 +379,7 @@ function Courses({
   const yearsOf = (id: string) => childrenOf(id).length;
 
   return (
-    <Card className="lg:col-span-2">
+    <Card className="min-w-0 lg:col-span-2">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -726,7 +726,7 @@ function BranchGroups({
     b.status === 'ACTIVE' && canAt(me, 'academic.structure.update', { branchId: b.id });
   const anyEditable = branches.some(editable);
   return (
-    <Card className="lg:col-span-2">
+    <Card className="min-w-0 lg:col-span-2">
       <CardHeader>
         <CardTitle>Groups at each branch</CardTitle>
         <CardDescription>

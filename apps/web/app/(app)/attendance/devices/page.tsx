@@ -3,8 +3,8 @@
  *   - devices: add one (its key is shown once), a new key, switch off / on, delete (not once it
  *     has punches); online = seen in the last 30 minutes;
  *   - device users: which number on the device is which student or staff member (punches that
- *     waited for the mapping are processed when it is added);
- *   - punches: the latest raw punches, and the unmapped ones.
+ *     waited for the mapping are processed when it is added).
+ * The punches, with the unknown numbers, are on "View device logs" (../device-logs).
  * JSON devices send punches with their key; ZKTeco / eSSL devices push to /iclock by serial number.
  * Needs "attendance.device.view" (".create", ".update", ".delete" to change).
  */
@@ -16,6 +16,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Checkbox,
   EmptyState,
   Field,
   Input,
@@ -46,7 +47,7 @@ import {
   removeDeviceUser,
   setDeviceActive,
 } from '../actions';
-import { clock, niceDay } from '../labels';
+import { dayAndTime, todayIn } from '../../../../lib/dates';
 import { DevicesAutoRefresh } from './auto-refresh';
 
 export default async function DevicesPage({
@@ -89,11 +90,7 @@ export default async function DevicesPage({
   const canUpdate = canAt(me, 'attendance.device.update', place);
   const staff =
     canUpdate && can(me, 'attendance.staff.view')
-      ? (
-          await api<StaffDay>(
-            `/attendance/staff?branchId=${branch.id}&date=${new Date().toISOString().slice(0, 10)}`,
-          )
-        ).staff
+      ? (await api<StaffDay>(`/attendance/staff?branchId=${branch.id}&date=${todayIn(tz)}`)).staff
       : [];
 
   return (
@@ -135,7 +132,7 @@ export default async function DevicesPage({
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-3 lg:col-span-2">
+        <div className="min-w-0 flex flex-col gap-3 lg:col-span-2">
           {devices.map((d) => (
             <div
               key={d.id}
@@ -164,8 +161,7 @@ export default async function DevicesPage({
                   · serial {d.serialNo}
                 </div>
                 <div className="text-xs text-muted-foreground">
-                  Last seen:{' '}
-                  {d.lastSeenAt ? `${niceDay(d.lastSeenAt)} ${clock(d.lastSeenAt, tz)}` : 'never'}
+                  Last seen: {d.lastSeenAt ? dayAndTime(d.lastSeenAt, tz) : 'never'}
                   {d.lastPoll && (
                     <>
                       {' · '}
@@ -264,9 +260,14 @@ export default async function DevicesPage({
                 <Field
                   label="Pull API URL (for Pull devices)"
                   htmlFor="pullUrl"
-                  hint="The device's public address, e.g. https://logs.college.example/iclock/WEBAPIService.asmx"
+                  hint="The device's public web address"
                 >
-                  <Input id="pullUrl" name="pullUrl" type="url" placeholder="https://..." />
+                  <Input
+                    id="pullUrl"
+                    name="pullUrl"
+                    type="url"
+                    placeholder="https://logs.college.example/…"
+                  />
                 </Field>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="API username" htmlFor="apiUsername">
@@ -281,10 +282,11 @@ export default async function DevicesPage({
                     />
                   </Field>
                 </div>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <input type="checkbox" name="autoMapByAdmissionNo" defaultChecked />
-                  Auto-map device user ID to student Admission No
-                </label>
+                <Checkbox
+                  name="autoMapByAdmissionNo"
+                  label="The numbers on this device are the students' admission numbers"
+                  description="Students are then recognized without mapping them below. Leave it off when the device has its own numbers."
+                />
               </ActionForm>
             </CardContent>
           </Card>
@@ -293,7 +295,7 @@ export default async function DevicesPage({
 
       <h2 className="mb-3 mt-8 font-medium">Device users</h2>
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <Table className="min-w-0">
             <TableHead>
               <tr>
@@ -346,7 +348,11 @@ export default async function DevicesPage({
                 submitLabel="Map"
                 resetOnSuccess
               >
-                <Field label="Number on the device" htmlFor="deviceUserId">
+                <Field
+                  label="Number on the device"
+                  htmlFor="deviceUserId"
+                  hint="Unknown numbers are listed under View device logs"
+                >
                   <Input
                     id="deviceUserId"
                     name="deviceUserId"

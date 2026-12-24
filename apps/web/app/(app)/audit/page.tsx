@@ -6,6 +6,8 @@
 import { PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
 import Link from 'next/link';
 import { api } from '../../../lib/api';
+import { dayAndTime } from '../../../lib/dates';
+import { getTimeZone } from '../../../lib/organization';
 import { can, getMe } from '../../../lib/me';
 import type { AuditLog, Branch, Page } from '../../../lib/types';
 
@@ -16,6 +18,7 @@ export default async function AuditPage({
 }) {
   const { page = '1' } = await searchParams;
   const me = await getMe();
+  const timeZone = await getTimeZone();
   const [result, branches] = await Promise.all([
     api<Page<AuditLog>>(`/audit-logs?page=${Number(page) || 1}&pageSize=50`),
     // For branch names; only if the user may see branches (otherwise the ids stay unnamed).
@@ -48,7 +51,7 @@ export default async function AuditPage({
           {result.items.map((log) => (
             <tr key={log.id}>
               <Td className="whitespace-nowrap text-muted-foreground">
-                {new Date(log.createdAt).toLocaleString()}
+                {dayAndTime(log.createdAt, timeZone)}
               </Td>
               <Td>
                 {log.actorType === 'super_admin'

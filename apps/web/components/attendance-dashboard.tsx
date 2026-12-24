@@ -134,7 +134,7 @@ export function AttendanceWidgets({
           </Card>
         )}
         {data.trend && data.trend.length > 0 && (
-          <Card className="lg:col-span-2">
+          <Card className="min-w-0 lg:col-span-2">
             <CardHeader>
               <CardTitle>Last two weeks</CardTitle>
               <CardDescription>Students present each working day</CardDescription>

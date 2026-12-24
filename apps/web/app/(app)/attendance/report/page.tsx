@@ -25,6 +25,7 @@ import {
 import { BarChart3, Download } from 'lucide-react';
 import Link from 'next/link';
 import { api } from '../../../../lib/api';
+import { todayIn } from '../../../../lib/dates';
 import { branchesWith, can, getMe } from '../../../../lib/me';
 import { branchName } from '../../../../lib/places';
 import { pickerData } from '../../../../lib/structure';
@@ -79,9 +80,7 @@ export default async function AttendanceReportPage({
       </>
     );
   }
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: organization.timeZone }).format(
-    new Date(),
-  );
+  const today = todayIn(organization.timeZone);
   const branch = branches.find((b) => b.id === params.branchId) ?? branches[0];
   const sections = can(me, 'academic.structure.view')
     ? (await pickerData([branch.id])).sections

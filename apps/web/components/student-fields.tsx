@@ -305,12 +305,11 @@ export function PersonalFields({
 }: {
   defaults?: StudentDefaults;
   /** YYYY-MM-DD the age is counted at (3 to 30 years); today when adding a student. */
-  admittedOn?: string;
+  admittedOn: string;
 }) {
-  const day = admittedOn ?? new Date().toISOString().slice(0, 10);
-  const born = birthDateRange(day);
+  const born = birthDateRange(admittedOn);
   const [dob, setDob] = useState(defaults.dateOfBirth?.slice(0, 10) ?? '');
-  const age = dob ? ageOn(dob, day) : null;
+  const age = dob ? ageOn(dob, admittedOn) : null;
   return (
     <Group title="Student" icon={<User />} description="As in official records">
       <Field label="Full name *" htmlFor="fullName" icon={<User />}>
@@ -687,7 +686,7 @@ export function StudentFields({
 }: {
   defaults?: StudentDefaults;
   showSensitive: boolean;
-  admittedOn?: string;
+  admittedOn: string;
 }) {
   return (
     <div className="flex flex-col gap-8">

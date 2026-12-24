@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { AttendanceDevice, Punch } from '../../../../lib/types';
 import { fetchBranchDevices, fetchBranchPunches } from '../actions';
-import { clock, niceDay } from '../labels';
+import { dayAndTime, niceDay, todayIn } from '../../../../lib/dates';
 
 const PAGE_SIZE = 25;
 
@@ -38,10 +38,7 @@ export function DeviceLogsPreview({
   branchName,
   timeZone,
 }: DeviceLogsPreviewProps) {
-  const todayStr = useMemo(
-    () => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()),
-    [timeZone],
-  );
+  const todayStr = useMemo(() => todayIn(timeZone), [timeZone]);
 
   const [deviceList, setDeviceList] = useState<AttendanceDevice[]>(devices);
   const [todayPunches, setTodayPunches] = useState<Punch[]>(initialPunches);
@@ -318,9 +315,7 @@ export function DeviceLogsPreview({
                         <tbody>
                           {visiblePunches.map((p) => (
                             <tr key={p.id}>
-                              <Td>
-                                {niceDay(p.punchedAt)} {clock(p.punchedAt, timeZone)}
-                              </Td>
+                              <Td>{dayAndTime(p.punchedAt, timeZone)}</Td>
                               <Td className="text-muted-foreground">{branchName}</Td>
                               <Td className="font-medium">{p.deviceName ?? activeDevice.name}</Td>
                               <Td className="font-mono">{p.deviceUserId}</Td>
