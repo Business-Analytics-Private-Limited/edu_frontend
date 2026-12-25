@@ -14,6 +14,7 @@ import {
   Th,
 } from '@eduplatform/ui';
 import Link from 'next/link';
+import { Pager } from '../../../components/pager';
 import { api } from '../../../lib/api';
 import { dayAndTime } from '../../../lib/dates';
 import { getTimeZone } from '../../../lib/organization';
@@ -32,7 +33,6 @@ export default async function UsersPage({
   if (status) query.set('status', status);
   const [me, result] = await Promise.all([getMe(), api<Page<User>>(`/users?${query}`)]);
   const timeZone = await getTimeZone();
-  const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   return (
     <>
@@ -109,19 +109,12 @@ export default async function UsersPage({
         </tbody>
       </Table>
 
-      {pages > 1 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <Link
-              key={n}
-              href={`/users?${new URLSearchParams({ search, status, page: String(n) })}`}
-              className={n === result.page ? 'font-semibold' : 'text-primary hover:underline'}
-            >
-              {n}
-            </Link>
-          ))}
-        </div>
-      )}
+      <Pager
+        page={result.page}
+        pageSize={result.pageSize}
+        total={result.total}
+        href={(n) => `/users?${new URLSearchParams({ search, status, page: String(n) })}`}
+      />
     </>
   );
 }

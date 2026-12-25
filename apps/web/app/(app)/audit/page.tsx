@@ -4,7 +4,7 @@
  * their own branch (the API filters it).
  */
 import { PageHeader, Table, TableHead, Td, Th } from '@eduplatform/ui';
-import Link from 'next/link';
+import { Pager } from '../../../components/pager';
 import { api } from '../../../lib/api';
 import { dayAndTime } from '../../../lib/dates';
 import { getTimeZone } from '../../../lib/organization';
@@ -31,7 +31,6 @@ export default async function AuditPage({
     if (log.branchId) return names.get(log.branchId) ?? 'A branch';
     return 'Whole organization';
   };
-  const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
 
   return (
     <>
@@ -76,19 +75,12 @@ export default async function AuditPage({
         </tbody>
       </Table>
 
-      {pages > 1 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <Link
-              key={n}
-              href={`/audit?page=${n}`}
-              className={n === result.page ? 'font-semibold' : 'text-primary hover:underline'}
-            >
-              {n}
-            </Link>
-          ))}
-        </div>
-      )}
+      <Pager
+        page={result.page}
+        pageSize={result.pageSize}
+        total={result.total}
+        href={(n) => `/audit?page=${n}`}
+      />
     </>
   );
 }

@@ -594,6 +594,8 @@ export interface ReportTable {
   subtitle: string;
   columns: { key: string; label: string }[];
   rows: Record<string, string | number | null>[];
+  /** Every row, on all pages together. */
+  total: number;
 }
 
 /** GET /students/:id/attendance */
@@ -1194,7 +1196,12 @@ export interface ExamResults {
   exam: { id: string; name: string; status: ExamStatus; negativeMarks: boolean };
   gradingScheme: GradingScheme | null;
   subjects: ExamSubjectInfo[];
+  /** The sections shown. */
   sections: { id: string; label: string; branchId: string }[];
+  /** Every section of the exam the user may see, to choose from. */
+  visibleSections: { id: string; label: string; branchId: string }[];
+  /** Students found, on all pages together; `students` is one page when a page is asked for. */
+  total: number;
   summary: {
     students: number;
     passed: number;

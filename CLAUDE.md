@@ -17,7 +17,7 @@ This is the **frontend** repository of EduPlatform: the web app (`apps/web`, an 
 
 ## Stack
 
-Next.js 15 (App Router, server actions) + React 19 + TypeScript (strict), Tailwind CSS 4, npm workspaces (one `node_modules`). Node.js 22+.
+Next.js 16 (App Router, server actions) + React 19 + TypeScript (strict), Tailwind CSS 4, npm workspaces (one `node_modules`). Node.js 22+.
 
 ## Code style
 

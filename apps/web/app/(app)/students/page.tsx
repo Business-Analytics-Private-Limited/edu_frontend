@@ -19,6 +19,7 @@ import {
   StudentFilters,
   type StudentFilterValues,
 } from '../../../components/student-filters';
+import { Pager } from '../../../components/pager';
 import { api } from '../../../lib/api';
 import { can, canAt, getMe } from '../../../lib/me';
 import type {
@@ -54,7 +55,6 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
       ? api<BranchSections>(`/branches/${filters.branchId}/sections`)
       : null,
   ]);
-  const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const link = (change: Partial<Filters>) =>
     `/students?${new URLSearchParams(
       Object.entries({ ...filters, ...change }).filter(([, v]) => v) as [string, string][],
@@ -191,19 +191,12 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
         </Table>
       </div>
 
-      {pages > 1 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <Link
-              key={n}
-              href={link({ page: String(n) })}
-              className={n === result.page ? 'font-semibold' : 'text-primary hover:underline'}
-            >
-              {n}
-            </Link>
-          ))}
-        </div>
-      )}
+      <Pager
+        page={result.page}
+        pageSize={result.pageSize}
+        total={result.total}
+        href={(n) => link({ page: String(n) })}
+      />
     </>
   );
 }

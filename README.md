@@ -66,7 +66,7 @@ The shared pieces:
 |---|---|
 | `lib/api.ts` | `api(path, { method, body })`: calls the backend with the login token. Session ended → login page; no permission → "No access" page |
 | `lib/session.ts` | The login token, kept in an **httpOnly cookie** (browser JavaScript can't read it) |
-| `middleware.ts` | Runs before every page: no login cookie → `/login` |
+| `proxy.ts`      | Runs before every page: no login cookie → `/login` |
 | `app/login/` | Login page + `actions.ts` that calls `/auth/login` and stores the token |
 | `app/logout/route.ts` | Clears the cookie, goes to `/login` |
 | `app/(app)/layout.tsx` (web) / `app/(console)/layout.tsx` (admin) | The sidebar menu and header around every page after login |

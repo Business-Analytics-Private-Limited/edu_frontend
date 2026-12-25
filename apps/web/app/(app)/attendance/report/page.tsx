@@ -1,5 +1,5 @@
 /**
- * /attendance/report?kind=&branchId=&classId=&date=&month=&from=&to= : attendance reports
+ * /attendance/report?kind=&branchId=&classId=&date=&month=&from=&to=&page= : attendance reports
  * (backend ADR-0039), each also downloadable as CSV, Excel or PDF ("attendance.report.export"):
  *   - daily: every section of a branch on one day;
  *   - monthly register: a section's month, P / A / L / H / Lv per day;
@@ -7,6 +7,7 @@
  *   - class summary: each section's percentage over a period;
  *   - staff: each staff member's days over a period;
  *   - defaulters: students under the threshold over a period.
+ * The screen shows 100 rows at a time (a branch can have thousands of students); a download has all.
  * Percentage: present and late count fully, a half day half, leave doesn't count.
  */
 import {
@@ -24,6 +25,7 @@ import {
 } from '@eduplatform/ui';
 import { BarChart3, Download } from 'lucide-react';
 import Link from 'next/link';
+import { Pager, pageNumber } from '../../../../components/pager';
 import { api } from '../../../../lib/api';
 import { todayIn } from '../../../../lib/dates';
 import { branchesWith, can, getMe } from '../../../../lib/me';
@@ -48,7 +50,10 @@ type Params = {
   month?: string;
   from?: string;
   to?: string;
+  page?: string;
 };
+
+const PAGE_SIZE = 100;
 
 export default async function AttendanceReportPage({
   searchParams,
@@ -106,10 +111,18 @@ export default async function AttendanceReportPage({
     query.set('to', filled.to);
   }
   const ready = !needs.includes('section') || filled.classId;
-  const table = ready ? await api<ReportTable>(`/attendance/reports/${kind.value}?${query}`) : null;
+  const page = pageNumber(params.page);
+  const table = ready
+    ? await api<ReportTable>(
+        `/attendance/reports/${kind.value}?${query}&page=${page}&pageSize=${PAGE_SIZE}`,
+      )
+    : null;
   const canExport = can(me, 'attendance.report.export');
   const download = (format: string) =>
     `/attendance/report/download?${new URLSearchParams({ kind: kind.value, format, ...Object.fromEntries(query) })}`;
+
+  const pageLink = (n: number) =>
+    `/attendance/report?${new URLSearchParams({ kind: kind.value, ...Object.fromEntries(query), page: String(n) })}`;
 
   return (
     <>
@@ -239,6 +252,7 @@ export default async function AttendanceReportPage({
               )}
             </tbody>
           </Table>
+          <Pager page={page} pageSize={PAGE_SIZE} total={table.total} href={pageLink} />
           <p className="mt-2 text-xs text-muted-foreground">
             P present · A absent · L late · H half day · Lv on leave. Present and late count fully,
             a half day half; leave doesn’t count against the student.

@@ -4,10 +4,10 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
-const TOKEN_COOKIE = 'eduplatform_admin_token'; // same name as in lib/session.ts
+const TOKEN_COOKIE = 'eduplatform_token'; // same name as in lib/session.ts
 const OPEN_PAGES = ['/login', '/logout'];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const loggedIn = request.cookies.has(TOKEN_COOKIE);
   const open = OPEN_PAGES.some((page) => request.nextUrl.pathname.startsWith(page));
 

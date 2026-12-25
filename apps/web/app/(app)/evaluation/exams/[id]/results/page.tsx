@@ -1,5 +1,5 @@
 /**
- * /evaluation/exams/:id/results?sectionId=: results of an exam (backend ADR-0035), for every
+ * /evaluation/exams/:id/results?sectionId=&q=&page=: results of an exam (backend ADR-0035), for every
  * section the user may see or one section: each student's marks, total, percentage, PASS / FAIL
  * / INCOMPLETE, and ranks in the section and in the whole exam (1, 2, 2, 4 for ties). Exempt
  * subjects don't count; absent, or below the pass marks, in a subject is a FAIL.
@@ -10,6 +10,7 @@
  * COMPLETE ("Marks in") instead of Pass; marks may be below zero (negative marking).
  * The class average and the five best totals are over the whole exam (ADR-0042); "CSV" gives the
  * shown section's results with "out of" and rank per subject.
+ * 100 students at a time: a browser needs seconds to draw the thousands of a large exam.
  */
 import {
   Badge,
@@ -29,6 +30,7 @@ import {
 } from '@eduplatform/ui';
 import { Download, Files, FileText } from 'lucide-react';
 import { AutoSubmitForm } from '../../../../../../components/auto-submit-form';
+import { Pager, pageNumber } from '../../../../../../components/pager';
 import { PdfPreviewButton } from '../../../../../../components/pdf-preview-button';
 import { api } from '../../../../../../lib/api';
 import { isLow, markText } from '../../../../../../lib/marks';
@@ -42,29 +44,29 @@ const RESULT = {
   COMPLETE: { label: 'Marks in', variant: 'default' },
 } as const;
 
+const PAGE_SIZE = 100;
+
 export default async function ResultsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ sectionId?: string; q?: string }>;
+  searchParams: Promise<{ sectionId?: string; q?: string; page?: string }>;
 }) {
   const { id } = await params;
-  const { sectionId, q } = await searchParams;
-  const [all, exam] = await Promise.all([
-    api<ExamResults>(`/exams/${id}/results`),
+  const { sectionId = '', q = '', page: pageText } = await searchParams;
+  const page = pageNumber(pageText);
+  const query = new URLSearchParams({ search: q, page: String(page), pageSize: `${PAGE_SIZE}` });
+  if (sectionId) query.set('sectionId', sectionId);
+  const [results, exam] = await Promise.all([
+    api<ExamResults>(`/exams/${id}/results?${query}`),
     api<ExamDetail>(`/exams/${id}`),
   ]);
   const consolidated = exam.consolidatedExams.length > 0;
   const inSection = sectionId ? `?sectionId=${sectionId}` : '';
-  const results = sectionId
-    ? await api<ExamResults>(`/exams/${id}/results?sectionId=${sectionId}`)
-    : all;
+  const pageLink = (n: number) =>
+    `/evaluation/exams/${id}/results?${new URLSearchParams({ sectionId, q, page: String(n) })}`;
   const s = results.summary;
-  const words = q?.trim().toLowerCase() ?? '';
-  const shownStudents = results.students.filter((st) =>
-    `${st.fullName} ${st.admissionNo}`.toLowerCase().includes(words),
-  );
   const { averageTotal, topFive } = results.classFigures;
   const graded = results.gradingScheme !== null;
   const withGpa = results.students.some((st) => st.gpa !== null);
@@ -113,11 +115,11 @@ export default async function ResultsPage({
           <Select
             id="sectionId"
             name="sectionId"
-            defaultValue={sectionId ?? ''}
+            defaultValue={sectionId}
             className="w-full sm:w-96"
           >
             <option value="">Every section you can see</option>
-            {all.sections.map((sec) => (
+            {results.visibleSections.map((sec) => (
               <option key={sec.id} value={sec.id}>
                 {sec.label}
               </option>
@@ -129,6 +131,7 @@ export default async function ResultsPage({
             id="q"
             name="q"
             defaultValue={q}
+            maxLength={100}
             placeholder="Name or admission no"
             className="w-full sm:w-56"
           />
@@ -196,7 +199,7 @@ export default async function ResultsPage({
           </tr>
         </TableHead>
         <tbody>
-          {shownStudents.length === 0 && (
+          {results.students.length === 0 && (
             <tr>
               <Td
                 colSpan={8 + results.subjects.length + (graded ? 1 : 0) + (withGpa ? 1 : 0)}
@@ -206,7 +209,7 @@ export default async function ResultsPage({
               </Td>
             </tr>
           )}
-          {shownStudents.map((st) => (
+          {results.students.map((st) => (
             <tr key={st.studentId}>
               <Td className="text-right font-semibold tabular-nums">{st.examRank ?? '—'}</Td>
               <Td>
@@ -279,6 +282,7 @@ export default async function ResultsPage({
           ))}
         </tbody>
       </Table>
+      <Pager page={page} pageSize={PAGE_SIZE} total={results.total} href={pageLink} />
     </>
   );
 }

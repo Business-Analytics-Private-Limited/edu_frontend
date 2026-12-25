@@ -28,6 +28,7 @@ import {
 } from '../../../../components/student-filters';
 import { StudentCards } from '../../../../components/student-cards';
 import { RowActions } from '../../../../components/student-row-actions';
+import { Pager } from '../../../../components/pager';
 import { api } from '../../../../lib/api';
 import { getToday } from '../../../../lib/organization';
 import { can, canAt, getMe } from '../../../../lib/me';
@@ -86,7 +87,6 @@ export default async function TopRankersPage({ searchParams }: { searchParams: P
     withMarks ? api<ExamType[]>('/exam-types') : [],
   ]);
   const year = years.find((y) => y.id === (filters.academicYearId || startingYearId(years, today)));
-  const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const link = (change: Partial<Filters>) =>
     `/students/top-rankers?${new URLSearchParams(
       Object.entries({ ...filters, ...change }).filter(([, v]) => v) as [string, string][],
@@ -266,19 +266,12 @@ export default async function TopRankersPage({ searchParams }: { searchParams: P
         </Table>
       </div>
 
-      {pages > 1 && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
-            <Link
-              key={n}
-              href={link({ page: String(n) })}
-              className={n === result.page ? 'font-semibold' : 'text-primary hover:underline'}
-            >
-              {n}
-            </Link>
-          ))}
-        </div>
-      )}
+      <Pager
+        page={result.page}
+        pageSize={result.pageSize}
+        total={result.total}
+        href={(n) => link({ page: String(n) })}
+      />
     </>
   );
 }
